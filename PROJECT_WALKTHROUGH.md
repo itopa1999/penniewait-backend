@@ -1,8 +1,8 @@
-# Mova Project Walkthrough
+# PennieWait Project Walkthrough
 
-## 1. What Mova Is
+## 1. What PennieWait Is
 
-Mova is a scheduled-wallet platform. A user funds a main account, creates a wallet with a target amount, chooses how funds should be released over time, and selects whether each release goes to the wallet's available balance, the main MOVA balance, or a linked bank account.
+PennieWait is a scheduled-wallet platform. A user funds a main account, creates a wallet with a target amount, chooses how funds should be released over time, and selects whether each release goes to the wallet's available balance, the main MOVA balance, or a linked bank account.
 
 The core idea is:
 
@@ -10,13 +10,13 @@ The core idea is:
 2. Deposits increase the user's main balance.
 3. The user creates a wallet and chooses a target amount and release rule.
 4. The target amount is funded from the user's main balance, with applicable upfront fees charged.
-5. Mova creates the first scheduled release only.
+5. PennieWait creates the first scheduled release only.
 6. Hangfire processes scheduled releases.
 7. Wallet-destination releases increase the wallet's available balance; main and bank destinations create payout records for the payout processor.
 8. After processing a release, the job creates the next release from the wallet rule.
 9. This continues until the wallet reaches its target.
 
-Mova is therefore both:
+PennieWait is therefore both:
 
 - A digital wallet system.
 - A scheduling engine for controlled fund releases.
@@ -26,12 +26,12 @@ Mova is therefore both:
 The solution is divided into six projects:
 
 ```text
-Mova.Api             HTTP endpoints, authentication pipeline, middleware, Swagger
-Mova.Application     Commands, queries, interfaces, request-level business flows
-Mova.Domain          Entities, enums, value objects, core business concepts
-Mova.Infrastructure  EF Core, PostgreSQL, identity, payments, notifications, Hangfire jobs
-Mova.Shared          Results, constants, exceptions, structured operation logging
-Mova.Tests            Automated tests
+PennieWait.Api             HTTP endpoints, authentication pipeline, middleware, Swagger
+PennieWait.Application     Commands, queries, interfaces, request-level business flows
+PennieWait.Domain          Entities, enums, value objects, core business concepts
+PennieWait.Infrastructure  EF Core, PostgreSQL, identity, payments, notifications, Hangfire jobs
+PennieWait.Shared          Results, constants, exceptions, structured operation logging
+PennieWait.Tests            Automated tests
 ```
 
 ### Dependency direction
@@ -55,7 +55,7 @@ The Domain project should remain independent of HTTP, databases, Hangfire, and p
 ```mermaid
 sequenceDiagram
     participant Client
-    participant API as Mova.Api
+    participant API as PennieWait.Api
     participant Command as Application Handler
     participant DB as PostgreSQL
     participant Job as Hangfire Job
@@ -80,7 +80,7 @@ sequenceDiagram
 
 ## 4. Project Layers
 
-### Mova.Api
+### PennieWait.Api
 
 This is the entry point. It is responsible for:
 
@@ -92,9 +92,9 @@ This is the entry point. It is responsible for:
 - Exposing Swagger.
 - Starting Hangfire's dashboard and recurring jobs.
 
-The application starts in [Program.cs](Mova.Api/Program.cs). Service registration and middleware configuration are in [Startup.cs](Mova.Api/Startup.cs).
+The application starts in [Program.cs](PennieWait.Api/Program.cs). Service registration and middleware configuration are in [Startup.cs](PennieWait.Api/Startup.cs).
 
-### Mova.Application
+### PennieWait.Application
 
 This layer contains request use cases:
 
@@ -105,7 +105,7 @@ This layer contains request use cases:
 
 MediatR dispatches commands and queries from controllers to their handlers.
 
-### Mova.Domain
+### PennieWait.Domain
 
 This layer contains the business vocabulary:
 
@@ -121,7 +121,7 @@ This layer contains the business vocabulary:
 
 The `Money` value object stores minor units and currency. For NGN, NGN 100.50 is stored as 10050 minor units. This avoids floating-point money errors.
 
-### Mova.Infrastructure
+### PennieWait.Infrastructure
 
 This layer implements external concerns:
 
@@ -135,7 +135,7 @@ This layer implements external concerns:
 - Hangfire background jobs.
 - Schedule and wallet-rule calculations.
 
-### Mova.Shared
+### PennieWait.Shared
 
 This layer contains shared application primitives:
 
@@ -681,16 +681,16 @@ GET    /api/v1/bank-account/funding-method
 GET    /api/v1/bank-account/payment/callback     anonymous
 ```
 
-### MOVA dashboard, notifications, and feature flags (`/api/v1/mova`, authenticated)
+### MOVA dashboard, notifications, and feature flags (`/api/v1/penniewait`, authenticated)
 
 ```text
-GET   /api/v1/mova/home
-GET   /api/v1/mova/get-notifications
-PATCH /api/v1/mova/{id}/read-notification
-PATCH /api/v1/mova/read-all-notifications
-GET   /api/v1/mova/feature-flags
-POST  /api/v1/mova/feature-flags/toggle
-POST  /api/v1/mova/admin/virtual-accounts
+GET   /api/v1/penniewait/home
+GET   /api/v1/penniewait/get-notifications
+PATCH /api/v1/penniewait/{id}/read-notification
+PATCH /api/v1/penniewait/read-all-notifications
+GET   /api/v1/penniewait/feature-flags
+POST  /api/v1/penniewait/feature-flags/toggle
+POST  /api/v1/penniewait/admin/virtual-accounts
 ```
 
 The controller has `[Authorize]`; the feature-flag toggle and admin-named virtual-account route do not declare a more specific role attribute in the controller.
@@ -722,17 +722,17 @@ Startup expects:
 From the repository root:
 
 ```powershell
-dotnet restore Mova.sln
-dotnet build Mova.sln
-dotnet run --project Mova.Api/Mova.Api.csproj
+dotnet restore PennieWait.sln
+dotnet build PennieWait.sln
+dotnet run --project PennieWait.Api/PennieWait.Api.csproj
 ```
 
 Apply migrations with:
 
 ```powershell
 dotnet ef database update `
-  --project Mova.Infrastructure/Mova.Infrastructure.csproj `
-  --startup-project Mova.Api/Mova.Api.csproj
+  --project PennieWait.Infrastructure/PennieWait.Infrastructure.csproj `
+  --startup-project PennieWait.Api/PennieWait.Api.csproj
 ```
 
 The exact environment file and database credentials must be available before starting the API.
@@ -854,7 +854,7 @@ Before implementation, specify:
 - Moderator powers, member permissions, membership limits, invitation expiry, and approval/revocation behavior.
 - Contribution amount, frequency, deadlines, grace periods, and cycle activation requirements.
 - Payout order selection, whether it can be changed, and how changes are approved and audited.
-- Handling of late or missed contributions, defaults, disputes, member exit/removal, replacement members, and incomplete cycles.
+- Handling of late or missed contributions, defaults, disputes, member exit/repenniewaitl, replacement members, and incomplete cycles.
 - Whether payouts are conditional on all contributions being received and what happens when a cycle is short.
 - Who legally owns contributed funds while pooled, who controls them, and who is responsible for settlement.
 - Provider integration, reconciliation, refunds, failed payouts, fraud controls, and regulatory/licensing requirements.

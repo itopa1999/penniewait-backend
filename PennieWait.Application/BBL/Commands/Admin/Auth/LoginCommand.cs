@@ -1,0 +1,165 @@
+using System.ComponentModel.DataAnnotations;
+using System.Net;
+using System.Text.Json.Serialization;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using PennieWait.Application.Interfaces.Identity;
+using PennieWait.Application.Interfaces.Persistence;
+using PennieWait.Application.Interfaces.Security;
+using PennieWait.Domain.Entities;
+using PennieWait.Shared.Common.Results;
+using PennieWait.Shared.Logging;
+using static PennieWait.Application.Helpers.ExtensionHelpers;
+
+namespace PennieWait.Application.BBL.Commands.Admin;
+
+public sealed class AdminLoginCommand
+{
+    public class Command : IRequest<BaseResult<LoginResponseDto>>
+    {
+        [Required, MaxLength(254)]
+        [JsonPropertyName("emailOrPhone")]
+        public string Identifier { get; init; } = string.Empty;
+
+        [Required, MinLength(8), MaxLength(256)]
+        public string Password { get; init; } = string.Empty;
+    }
+
+    public class LoginResponseDto
+    {
+        public string UserPublicId { get; set; } = string.Empty;
+        public string FullName { get; set; } = string.Empty;
+        public string? AccessToken { get; set; }
+        public string? RefreshToken { get; set; }
+    }
+
+    public class Handler : IRequestHandler<Command, BaseResult<LoginResponseDto>>
+    {
+        private readonly IIdentityService _identityService;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IJwtTokenGenerator _jwtTokenGenerator;
+        private readonly IRefreshTokenService _refreshTokenService;
+        private readonly ILogger<Handler> _logger;
+
+        public Handler(
+            IIdentityService identityService,
+            IUnitOfWork unitOfWork,
+            IJwtTokenGenerator jwtTokenGenerator,
+            IRefreshTokenService refreshTokenService,
+            ILogger<Handler> logger)
+        {
+            _identityService = identityService;
+            _unitOfWork = unitOfWork;
+            _jwtTokenGenerator = jwtTokenGenerator;
+            _refreshTokenService = refreshTokenService;
+            _logger = logger;
+        }
+
+        public async Task<BaseResult<LoginResponseDto>> Handle(
+            Command request,
+            CancellationToken cancellationToken)
+        {
+            using var op = OperationLogger.Start(
+                _logger,
+                "LoginUser",
+                ("Identifier", request.Identifier));
+
+            var user = await _unitOfWork.Query<User>()
+                .Where(x =>
+                    x.Email == request.Identifier ||
+                    x.PhoneNumber == request.Identifier)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (user is null)
+            {
+                op.Warning("User not found.");
+                return new BaseResult<LoginResponseDto>(
+                    HttpStatusCode.BadRequest,
+                    "Invalid email or password.");
+            }
+
+            if (!user.EmailConfirmed || !user.PhoneNumberConfirmed)
+            {
+                op.Warning($"Account not verified for user {user.PublicId}.");
+                return new BaseResult<LoginResponseDto>(
+                    HttpStatusCode.BadRequest,
+                    "Please verify your account before logging in.");
+            }
+
+            if (await _identityService.IsLockedOutAsync(user.UserId, cancellationToken))
+            {
+                var lockoutEnd = await _identityService.GetLockoutEndAsync(user.UserId, cancellationToken);
+                var timeText = lockoutEnd.HasValue 
+                    ? $"Try again in {Math.Ceiling((lockoutEnd.Value - DateTimeOffset.UtcNow).TotalMinutes)} minute(s)." 
+                    : "Please try again later.";
+
+                op.Warning($"Account locked for user {user.PublicId}.");
+                
+                return new BaseResult<LoginResponseDto>(
+                    HttpStatusCode.Locked,
+                    $"Too many failed login attempts. {timeText}");
+            }
+
+            var passwordIsValid = await _identityService.CheckPasswordAsync(
+                user.UserId, 
+                request.Password, 
+                cancellationToken);
+
+            if (!passwordIsValid)
+            {
+                await _identityService.RecordFailedAccessAsync(user.UserId, cancellationToken);
+                op.Warning($"Invalid password for user {user.PublicId}.");
+                
+                return new BaseResult<LoginResponseDto>(
+                    HttpStatusCode.BadRequest,
+                    "Invalid email or password.");
+            }
+
+            await _identityService.ResetFailedAccessAsync(user.UserId, cancellationToken);
+
+            var roles = await _identityService.GetRolesAsync(user.UserId, cancellationToken);
+
+            if (!AdminAuthorization.HasAdminRole(roles))
+            {
+                op.Warning($"User {user.PublicId} denied admin login. Missing admin role.");
+                return new BaseResult<LoginResponseDto>(
+                    HttpStatusCode.Forbidden,
+                    "Access denied. You do not have administrator privileges.");
+            }
+
+            var accessToken = _jwtTokenGenerator.GenerateToken(
+                user.Id,
+                user.PublicId,
+                user.FirstName,
+                user.OtherNames,
+                user.LastName,
+                user.Email,
+                user.PhoneNumber,
+                user.Balance.ToDecimal(),
+                user.FullName,
+                roles);
+
+            var (refreshToken, refreshTokenEntity) =
+                await _refreshTokenService.CreateAsync(
+                    user.PublicId,
+                    cancellationToken);
+
+            await _unitOfWork.AddAsync(refreshTokenEntity, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            op.Success($"Admin user {user.PublicId} logged in successfully.");
+
+            return new BaseResult<LoginResponseDto>(
+                HttpStatusCode.OK,
+                "Login successful.",
+                new LoginResponseDto
+                {
+                    UserPublicId = user.PublicId,
+                    FullName = user.FullName,
+                    AccessToken = accessToken,
+                    RefreshToken = refreshToken,
+                });
+        }
+    }
+}

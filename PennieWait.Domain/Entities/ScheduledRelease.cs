@@ -1,0 +1,23 @@
+using System.ComponentModel.DataAnnotations.Schema;
+using PennieWait.Domain.Common;
+using PennieWait.Domain.Enums;
+using PennieWait.Domain.ValueObjects;
+namespace PennieWait.Domain.Entities;
+
+[Table("scheduled_releases")]
+public class ScheduledRelease : BaseEntity
+{
+    public long WalletId { get; set; }
+
+    public long WalletRuleId { get; set; }
+
+    public Money Amount { get; set; }
+
+    public DateTimeOffset ScheduledFor { get; set; }
+
+    public ReleaseStatus Status { get; set; }
+
+    public int FailedAttempts { get; set; }
+
+    public DateTimeOffset? ReleasedAt { get; set; }
+}

@@ -13,4 +13,4 @@ echo "Applying pending MOVA database migrations..."
 echo "Database migrations completed successfully."
 echo "Starting MOVA API..."
 
-exec dotnet Mova.Api.dll
+exec dotnet PennieWait.Api.dll

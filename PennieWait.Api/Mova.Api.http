@@ -1,0 +1,12 @@
+@PennieWait.Api_HostAddress = http://localhost:5099
+
+GET {{PennieWait.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+### Check backend readiness
+GET {{PennieWait.Api_HostAddress}}/health/ready
+Accept: application/json
+
+###

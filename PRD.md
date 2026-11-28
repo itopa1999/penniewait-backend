@@ -1,4 +1,4 @@
-# Mova Product Requirements Document
+# PennieWait Product Requirements Document
 
 **Status:** Draft, derived from the current codebase  
 **Generated:** 2026-10-05  
@@ -14,7 +14,7 @@ The product combines account funding and payment-provider integrations with wall
 
 When all of a customer's money is available at once, it is easy to spend money meant for later. Impulse purchases can leave little or nothing when the money is actually needed. A single available balance does not give the customer control over when they can spend.
 
-Mova addresses this by providing:
+PennieWait addresses this by providing:
 
 - A funded main account and wallets that keep money unavailable until release.
 - Customer-defined release rules, schedules, and a preview before wallet creation.
@@ -27,9 +27,9 @@ Mova addresses this by providing:
 | Actor | Needs |
 |---|---|
 | Customer | Sign up securely, fund an account, create and manage wallets, understand balances and activity, and receive money through the chosen destination. |
-| Mova operations/admin | Configure feature availability and support operational flows such as virtual-account setup. Access must be role-appropriate and auditable. |
+| PennieWait operations/admin | Configure feature availability and support operational flows such as virtual-account setup. Access must be role-appropriate and auditable. |
 | Payment/banking providers | Deliver funding, verification, and payout outcomes through authenticated provider integrations. |
-| Mova background services | Process due releases, payouts, retries, and notifications reliably without requiring a customer to keep the application open. |
+| PennieWait background services | Process due releases, payouts, retries, and notifications reliably without requiring a customer to keep the application open. |
 
 ## 4. Product principles
 
@@ -53,8 +53,8 @@ Mova addresses this by providing:
 2. The customer signs in and receives an authenticated session.
 3. The customer funds the main account through an available funding method. A verified provider event updates the main balance and transaction history.
 4. The customer chooses a category or template, enters a target and release amount, selects a schedule and payout destination, and previews the schedule.
-5. On confirmation, Mova checks eligibility and available balance, reserves the target amount, creates the wallet and its rule, and schedules its first release as one atomic operation.
-6. Mova processes scheduled releases in the background. The customer can review wallet details, upcoming releases, activity, analytics, and payout history.
+5. On confirmation, PennieWait checks eligibility and available balance, reserves the target amount, creates the wallet and its rule, and schedules its first release as one atomic operation.
+6. PennieWait processes scheduled releases in the background. The customer can review wallet details, upcoming releases, activity, analytics, and payout history.
 7. The wallet completes when the target has been released, or can be paused, resumed, broken, or restarted where the corresponding rules permit.
 8. If configured, wallet renewal automation can replenish a wallet from the main account subject to the policy's trigger, amount, balance floor, and renewal limit.
 
@@ -265,8 +265,8 @@ Instrument and report these measures before setting numerical targets:
 These are contract questions to resolve while converting this draft into a launch specification:
 
 1. **API contract:** The project walkthrough documents a singular `/api/v1/wallet/...` route, while the current wallet controller uses `/api/v1/wallets/...`. Publish one versioned contract and align examples and clients.
-2. **Due-release behavior:** The release job has a due-date filter commented out in [ProcessScheduledReleasesJob.cs](Mova.Infrastructure/Jobs/ProcessScheduledReleasesJob.cs), meaning it appears to process all scheduled releases regardless of actual due time. This may be intentional for a backlog/backfill job, but is ambiguous and worth clarifying.
-3. **Relock-unused availability:** `RelockUnusedFunds` is referenced in the walkthrough and commented out in the controller, but the feature is not actually exposed; the endpoint is commented in [WalletController.cs](Mova.Api/Controllers/V1/WalletController.cs). That is a real product gap.
+2. **Due-release behavior:** The release job has a due-date filter commented out in [ProcessScheduledReleasesJob.cs](PennieWait.Infrastructure/Jobs/ProcessScheduledReleasesJob.cs), meaning it appears to process all scheduled releases regardless of actual due time. This may be intentional for a backlog/backfill job, but is ambiguous and worth clarifying.
+3. **Relock-unused availability:** `RelockUnusedFunds` is referenced in the walkthrough and commented out in the controller, but the feature is not actually exposed; the endpoint is commented in [WalletController.cs](PennieWait.Api/Controllers/V1/WalletController.cs). That is a real product gap.
 4. **Schedule completeness:** The domain enum includes an hourly frequency, while the product schedule documentation defines once through custom interval. Confirm supported types, weekday numbering, timezone source, daylight-saving behavior, invalid month dates, and what happens when a release is missed.
 5. **Payout initiation and failed-payout recovery:** The schema and background job support payout processing, but the precise customer initiation and recovery contract needs to be documented, including fee disclosure, authorization/PIN requirements, reversal/refund behavior, and reconciliation.
 6. **Wallet break and restart:** Define exactly how locked, available, unused, and already-paid-out funds behave for each operation, and what fees or customer confirmation apply.
