@@ -14,6 +14,7 @@ using Mova.Shared.Common.Results;
 using Mova.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Mova.Application.Extensions;
+using Mova.Application.Helpers;
 namespace Mova.Application.BBL.Commands.Authentication;
 
 public sealed class LoginUserCommand
@@ -102,10 +103,13 @@ public sealed class LoginUserCommand
                 "LoginUser",
                 ("Identifier", request.Identifier));
 
+            var normalizedEmail = request.Identifier.Trim().ToLowerInvariant();
+            var normalizedPhoneNumber = ExtensionHelpers.Normalize(request.Identifier);
+
             var user = await _unitOfWork.Query<User>()
                 .Where(x =>
-                    x.Email == request.Identifier ||
-                    x.PhoneNumber == request.Identifier)
+                    x.Email == normalizedEmail ||
+                    x.PhoneNumber == normalizedPhoneNumber)
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (user is null)
