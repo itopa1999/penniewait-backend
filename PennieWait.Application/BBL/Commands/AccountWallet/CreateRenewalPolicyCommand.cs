@@ -4,17 +4,17 @@ using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using PennieWaitieWait.Application.Interfaces.Identity;
-using PennieWaitieWait.Application.Interfaces.Notification;
-using PennieWaitieWait.Application.Interfaces.Persistence;
-using PennieWaitieWait.Application.Interfaces.Security;
-using PennieWaitieWait.Domain.Entities;
-using PennieWaitieWait.Domain.Enums;
-using PennieWaitieWait.Domain.ValueObjects;
-using PennieWaitieWait.Shared.Logging;
-using PennieWaitieWait.Shared.Common.Results;
-using PennieWaitieWait.Application.Extensions;
-namespace PennieWaitieWait.Application.BBL.Commands.AccountWallet;
+using PennieWait.Application.Interfaces.Identity;
+using PennieWait.Application.Interfaces.Notification;
+using PennieWait.Application.Interfaces.Persistence;
+using PennieWait.Application.Interfaces.Security;
+using PennieWait.Domain.Entities;
+using PennieWait.Domain.Enums;
+using PennieWait.Domain.ValueObjects;
+using PennieWait.Shared.Logging;
+using PennieWait.Shared.Common.Results;
+using PennieWait.Application.Extensions;
+namespace PennieWait.Application.BBL.Commands.AccountWallet;
 
 public sealed class CreateRenewalPolicyCommand
 {

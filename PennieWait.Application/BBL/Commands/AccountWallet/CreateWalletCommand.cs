@@ -5,22 +5,22 @@ using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using PennieWaitieWait.Application.Interfaces.Identity;
-using PennieWaitieWait.Application.Interfaces.Notification;
-using PennieWaitieWait.Application.Interfaces.Persistence;
-using PennieWaitieWait.Application.Interfaces.Security;
-using PennieWaitieWait.Application.Interfaces.Service;
-using PennieWaitieWait.Application.Validation;
-using PennieWaitieWait.Domain.Entities;
-using PennieWaitieWait.Domain.Enums;
-using PennieWaitieWait.Domain.ValueObjects;
-using PennieWaitieWait.Shared.Common;
-using PennieWaitieWait.Shared.Logging;
-using PennieWaitieWait.Shared.Common.Results;
-using PennieWaitieWait.Shared.Constants;
-using PennieWaitieWait.Application.Extensions;
+using PennieWait.Application.Interfaces.Identity;
+using PennieWait.Application.Interfaces.Notification;
+using PennieWait.Application.Interfaces.Persistence;
+using PennieWait.Application.Interfaces.Security;
+using PennieWait.Application.Interfaces.Service;
+using PennieWait.Application.Validation;
+using PennieWait.Domain.Entities;
+using PennieWait.Domain.Enums;
+using PennieWait.Domain.ValueObjects;
+using PennieWait.Shared.Common;
+using PennieWait.Shared.Logging;
+using PennieWait.Shared.Common.Results;
+using PennieWait.Shared.Constants;
+using PennieWait.Application.Extensions;
 
-namespace PennieWaitieWait.Application.BBL.Commands.AccountWallet;
+namespace PennieWait.Application.BBL.Commands.AccountWallet;
 
 public sealed class CreateWalletCommand
 {
@@ -491,7 +491,7 @@ public sealed class CreateWalletCommand
                 UserPublicId = request.UserPublicId,
                 WalletId = wallet.Id,
                 Title = "PENNIEWAIT Fee",
-                Amount = Money.FromNaira(fees.TotalPennieWaitieWaitCharges),
+                Amount = Money.FromNaira(fees.TotalPennieWaitCharges),
                 Type = TransactionType.Fee,
                 Status = TransactionStatus.Completed,
                 Reference = $"wallet-fee_{wallet.Id:D12}".ToLowerInvariant(),
