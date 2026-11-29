@@ -142,8 +142,8 @@ public sealed class InviteCircleMembersCommand
 
                 if (isPennieWaitUser && string.IsNullOrWhiteSpace(invite.TargetUserPublicId) && string.IsNullOrWhiteSpace(invite.DisplayName))
                 {
-                    op.Warning($"TargetUserPublicId or DisplayName required for MOVA invite: {normalizedIdentifier}");
-                    return Bad($"Provide UserPublicId or DisplayName for MOVA invite '{normalizedIdentifier}'.");
+                    op.Warning($"TargetUserPublicId or DisplayName required for PENNIEWAIT invite: {normalizedIdentifier}");
+                    return Bad($"Provide UserPublicId or DisplayName for PENNIEWAIT invite '{normalizedIdentifier}'.");
                 }
 
                 var displayName = string.IsNullOrWhiteSpace(invite.DisplayName)

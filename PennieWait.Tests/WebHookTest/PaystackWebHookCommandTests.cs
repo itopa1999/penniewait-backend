@@ -21,7 +21,7 @@ public sealed class PaystackWebHookCommandTests : BaseTest
     private const long UserId = 42;
     private const string UserEmail = "user@penniewait.app";
     private const string UserFirstName = "Lucky";
-    private const string Reference = "MOVA-PS-001";
+    private const string Reference = "PENNIEWAIT-PS-001";
     private const decimal Amount = 5000m;                 // ₦5,000
     private const long AmountMinorUnits = 500_000L;       // ₦5,000 in kobo
     private const string ValidSignature = "valid-signature";

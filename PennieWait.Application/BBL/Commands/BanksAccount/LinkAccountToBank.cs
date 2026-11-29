@@ -127,7 +127,7 @@ public sealed class LinkAccountToBank
                     $"Bank linking not applicable for Main destination. WalletId: {request.WalletId}");
                 return new BaseResult<LinkAccountToBankDto>(
                     HttpStatusCode.BadRequest,
-                    "This wallet sends releases to your main MOVA balance. A bank account can't be linked.");
+                    "This wallet sends releases to your main PENNIEWAIT balance. A bank account can't be linked.");
             }
 
             var bankAccount = await _unitOfWork.Query<BankAccount>()
@@ -189,7 +189,7 @@ public sealed class LinkAccountToBank
                     request.Email,
                     $"# A bank account was linked to your {wallet.Name} wallet\n\n" +
                     $"**{bankAccount.BankName} ({bankAccount.AccountNumber})** is now connected to this wallet.\n\n" +
-                    "- When a release is due, MOVA will send the money here automatically.\n" +
+                    "- When a release is due, PENNIEWAIT will send the money here automatically.\n" +
                     "- You can change this from your wallet settings anytime.",
                     $"A bank account was linked to your {wallet.Name} wallet");
             }

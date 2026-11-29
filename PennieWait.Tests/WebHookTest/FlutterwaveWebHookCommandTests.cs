@@ -21,7 +21,7 @@ public sealed class FlutterwaveWebHookCommandTests : BaseTest
     private const long UserId = 42;
     private const string UserEmail = "user@penniewait.app";
     private const string UserFirstName = "Lucky";
-    private const string TxRef = "MOVA-TX-001";
+    private const string TxRef = "PENNIEWAIT-TX-001";
     private const decimal Amount = 5000m;                 // ₦5,000
     private const long AmountMinorUnits = 500_000L;       // ₦5,000 in kobo
     private const string ValidSignature = "valid-signature";

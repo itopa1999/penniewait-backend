@@ -107,7 +107,7 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
                 "PennieWait",
                 "penniewait@example.com",
                 It.Is<string>(message => message.Contains(result.Data.Reference)),
-                "Your MOVA withdrawal has been initiated"),
+                "Your PENNIEWAIT withdrawal has been initiated"),
             Times.Once);
     }
 

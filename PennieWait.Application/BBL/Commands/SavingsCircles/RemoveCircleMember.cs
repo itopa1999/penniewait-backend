@@ -254,7 +254,7 @@ public sealed class RemoveCircleMemberCommand
                         member.Identifier,
                         refundAmount.ToString("N2"),
                         EmailTemplateTransaction.Credit,
-                        "MOVA Main Balance",
+                        "PENNIEWAIT Main Balance",
                         refundReference,
                         DateTimeOffset.UtcNow.ToString("MMM dd, yyyy · HH:mm")
                     );

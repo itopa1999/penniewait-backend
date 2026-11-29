@@ -344,7 +344,7 @@ public sealed class ProcessPayoutsJob
         if (!credited)
         {
             await tx.RollbackAsync(cancellationToken);
-            await MarkFailedAsync(payout, "Failed to credit main MOVA balance.", cancellationToken);
+            await MarkFailedAsync(payout, "Failed to credit main PENNIEWAIT balance.", cancellationToken);
             return;
         }
 
@@ -355,7 +355,7 @@ public sealed class ProcessPayoutsJob
                 user.Email,
                 payout.Amount.ToDecimal().ToString("N2"),
                 EmailTemplateTransaction.Credit,
-                "MOVA Main Balance",
+                "PENNIEWAIT Main Balance",
                 payout.Reference ?? $"main-credit:{payout.Id}",
                 DateTimeOffset.UtcNow.ToString("MMM dd, yyyy · HH:mm")
             );
@@ -382,7 +382,7 @@ public sealed class ProcessPayoutsJob
         await _context.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
-        op.Success("Release credited to main MOVA balance.");
+        op.Success("Release credited to main PENNIEWAIT balance.");
         
     }
 

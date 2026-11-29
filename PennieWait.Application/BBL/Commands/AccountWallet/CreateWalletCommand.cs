@@ -490,7 +490,7 @@ public sealed class CreateWalletCommand
             {
                 UserPublicId = request.UserPublicId,
                 WalletId = wallet.Id,
-                Title = "MOVA Fee",
+                Title = "PENNIEWAIT Fee",
                 Amount = Money.FromNaira(fees.TotalPennieWaitieWaitCharges),
                 Type = TransactionType.Fee,
                 Status = TransactionStatus.Completed,
@@ -617,7 +617,7 @@ public sealed class CreateWalletCommand
                "**Your wallet has been created and is now active.**\n\n" +
                $"- First release: **{firstReleaseDate:MMM d, yyyy}**\n" +
                $"- {BuildDestinationClause(destination, utilityType, utilityConfig)}\n\n" +
-               "MOVA will handle the schedule from here.";
+               "PENNIEWAIT will handle the schedule from here.";
 
         private static string BuildDestinationClause(
             PayoutDestination destination,
@@ -630,7 +630,7 @@ public sealed class CreateWalletCommand
                 PayoutDestination.Wallet =>
                     "Releases will stay in your wallet available balance — pay bills or withdraw anytime.",
                 PayoutDestination.Main =>
-                    "Releases will be added to your main MOVA balance.",
+                    "Releases will be added to your main PENNIEWAIT balance.",
                 PayoutDestination.Utilities =>
                     BuildUtilityNotificationClause(utilityType, utilityConfig),
                 _ => "Releases will be handled on schedule."

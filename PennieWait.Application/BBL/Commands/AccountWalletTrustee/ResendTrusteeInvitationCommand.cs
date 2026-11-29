@@ -160,12 +160,12 @@ public sealed class ResendTrusteeInvitationCommand
                 trusteeDisplayName,
                 trustee.Email,
                 "# Trustee invitation reminder\n\n" +
-                $"**{ownerName} has resent their invitation for you to be their trustee on MOVA.**\n\n" +
+                $"**{ownerName} has resent their invitation for you to be their trustee on PENNIEWAIT.**\n\n" +
                 "- As a trustee, you will be asked to approve or reject money releases from their wallets.\n" +
                 "- No money moves without your approval.\n\n" +
                 $"To accept or decline this invitation, open: {consentUrl}\n\n" +
                 $"This link expires in **{_trusteeOptions.InvitationExpiryHours} hours**. Any previous invitation link is no longer valid.",
-                $"{ownerName} resent their trustee invitation on MOVA");
+                $"{ownerName} resent their trustee invitation on PENNIEWAIT");
 
             op.Success(
                 $"Invitation resent. TrusteeId: {trustee.Id}, Email: {trustee.Email}, " +

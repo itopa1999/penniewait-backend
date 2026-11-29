@@ -65,7 +65,7 @@ public class SavingsCircle : BaseEntity
     // true = only invited users join; false = anyone with the code
     public bool InviteOnly { get; set; } = true;
 
-    // Shareable join code (MOVA-XXXXXX), unique across circles
+    // Shareable join code (PENNIEWAIT-XXXXXX), unique across circles
     [MaxLength(20)]
     public string? InviteCode { get; set; }
 
@@ -96,7 +96,7 @@ public class CircleMember : BaseEntity
     [MaxLength(320)]
     public string Identifier { get; set; } = string.Empty;
 
-    // Resolved user's public ID — null while invite is pending (no MOVA account yet)
+    // Resolved user's public ID — null while invite is pending (no PENNIEWAIT account yet)
     public string? UserPublicId { get; set; }
 
     // Optional phone number captured at invite time

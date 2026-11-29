@@ -413,7 +413,7 @@ public sealed class GetWalletAnalytics
                 {
                     Key = "no-automation",
                     Headline = "No automation running yet",
-                    Body = "None of your wallets have automation on. Turning it on means MOVA refills them from your main balance whenever they run low — you don't have to come back and set them up again.",
+                    Body = "None of your wallets have automation on. Turning it on means PENNIEWAIT refills them from your main balance whenever they run low — you don't have to come back and set them up again.",
                     Tone = "neutral"
                 });
                 return;
@@ -462,7 +462,7 @@ public sealed class GetWalletAnalytics
                 {
                     Key = "main-heavy",
                     Headline = "Most releases land in your main balance",
-                    Body = "Remember: money sent to your main MOVA balance can be spent inside MOVA but can't be withdrawn to a bank. If you want the option to move money out, send it to your wallet balance or bank instead.",
+                    Body = "Remember: money sent to your main PENNIEWAIT balance can be spent inside PENNIEWAIT but can't be withdrawn to a bank. If you want the option to move money out, send it to your wallet balance or bank instead.",
                     Tone = "caution"
                 });
                 return;
@@ -474,7 +474,7 @@ public sealed class GetWalletAnalytics
                 {
                     Key = "bank-focused",
                     Headline = "You're mostly sending releases to bank",
-                    Body = $"{toBank} of your wallets pay out directly to your linked bank account. That's a hands-off setup — money leaves MOVA on schedule without you touching it.",
+                    Body = $"{toBank} of your wallets pay out directly to your linked bank account. That's a hands-off setup — money leaves PENNIEWAIT on schedule without you touching it.",
                     Tone = "positive"
                 });
             }

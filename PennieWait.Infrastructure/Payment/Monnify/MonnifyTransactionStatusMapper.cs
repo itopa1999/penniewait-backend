@@ -1,7 +1,7 @@
 using PennieWait.Domain.Enums;
 namespace PennieWait.Infrastructure.Payment.Monnify;
 
-/// <summary>Maps Monnify collection statuses to MOVA's transaction lifecycle.</summary>
+/// <summary>Maps Monnify collection statuses to PENNIEWAIT's transaction lifecycle.</summary>
 public static class MonnifyTransactionStatusMapper
 {
     public static TransactionStatus ToTransactionStatus(string? paymentStatus)
@@ -31,7 +31,7 @@ public static class MonnifyTransactionStatusMapper
 }
 
 /// <summary>
-/// Maps Monnify disbursement (transfer) statuses to MOVA's transaction lifecycle.
+/// Maps Monnify disbursement (transfer) statuses to PENNIEWAIT's transaction lifecycle.
 /// Source: /api/v2/disbursements/single/summary -> responseBody.status
 /// </summary>
 public static class MonnifyTransferStatusMapper

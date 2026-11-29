@@ -157,7 +157,7 @@ public sealed class DeleteBankAccount
                 request.UserPublicId,
                 NotificationType.System,
                 "Bank account removed",
-                $"{account.AccountName} ({account.BankName}) has been removed from your MOVA account.",
+                $"{account.AccountName} ({account.BankName}) has been removed from your PENNIEWAIT account.",
                 "/dashboard/bank",
                 null,
                 CancellationToken.None);

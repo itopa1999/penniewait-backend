@@ -66,7 +66,7 @@ public static class DependencyInjection
         redisOptions.SyncTimeout = 1000;
         redisOptions.AsyncTimeout = 1000;
         redisOptions.ConnectRetry = 1;
-        redisOptions.ClientName = "MOVA-API";
+        redisOptions.ClientName = "PENNIEWAIT-API";
 
         services.AddSingleton<IConnectionMultiplexer>(
             _ => ConnectionMultiplexer.Connect(redisOptions));

@@ -378,7 +378,7 @@ public sealed class SubmitFeedbackCommandTests : BaseTest
                 UserEmail,
                 It.Is<string>(m =>
                     m.Contains(AcknowledgmentMessage) &&
-                    m.Contains("Your input helps us improve MOVA for everyone.")),
+                    m.Contains("Your input helps us improve PENNIEWAIT for everyone.")),
                 "We received your feedback"),
             Times.Once);
     }

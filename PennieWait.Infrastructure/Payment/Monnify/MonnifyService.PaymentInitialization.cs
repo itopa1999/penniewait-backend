@@ -69,7 +69,7 @@ public sealed partial class MonnifyService
             CustomerEmail = email,
             CustomerName = null,
             PaymentReference = reference,
-            PaymentDescription = "MOVA account funding",
+            PaymentDescription = "PENNIEWAIT account funding",
             CurrencyCode = "NGN",
             ContractCode = _settings.ContractCode,
             RedirectUrl = _externalApiSettings.PaymentCallbackUrl,

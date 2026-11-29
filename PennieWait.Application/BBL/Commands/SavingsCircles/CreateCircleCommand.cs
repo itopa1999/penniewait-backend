@@ -230,7 +230,7 @@ public sealed class CreateCircleCommand
             op.Success(
                 $"Circle '{validatedData.Name}' created. CircleId: {circle.Id}, " +
                 $"InviteCode: {inviteCode}, Invites: {validatedData.ValidatedInvites.Count} " +
-                $"(MOVA: {penniewaitInviteCount}, email-only: {emailOnlyInviteCount}, " +
+                $"(PENNIEWAIT: {penniewaitInviteCount}, email-only: {emailOnlyInviteCount}, " +
                 $"reserved positions: {reservedPositionCount}), WalletJob: queued.");
 
             return new BaseResult<CreateCircleResponseDto>(
@@ -348,8 +348,8 @@ public sealed class CreateCircleCommand
 
                 if (isPennieWaitUser && string.IsNullOrWhiteSpace(invite.UserPublicId) && string.IsNullOrWhiteSpace(invite.DisplayName))
                 {
-                    op.Warning($"MOVA invite needs UserPublicId or DisplayName: {invite.Identifier}");
-                    return Bad($"Provide UserPublicId or DisplayName for MOVA invite '{invite.Identifier}'.");
+                    op.Warning($"PENNIEWAIT invite needs UserPublicId or DisplayName: {invite.Identifier}");
+                    return Bad($"Provide UserPublicId or DisplayName for PENNIEWAIT invite '{invite.Identifier}'.");
                 }
 
                 if (requiresExplicitPositions && invite.PayoutPosition.HasValue)
@@ -553,7 +553,7 @@ public sealed class CreateCircleCommand
                 for (var i = 0; i < 6; i++)
                     chars[i] = alphabet[random.Next(alphabet.Length)];
 
-                var code = $"MOVA-{new string(chars)}";
+                var code = $"PENNIEWAIT-{new string(chars)}";
 
                 var exists = await _unitOfWork.Query<SavingsCircle>()
                     .AsNoTracking()
@@ -594,7 +594,7 @@ public sealed class CreateCircleCommand
                 $"- Round pool: ₦{roundPool:N0}\n\n" +
                 $"You're member #1 of this circle. A dedicated circle wallet is being " +
                 $"set up for you — your contributions and payouts flow through it, " +
-                $"separate from your main MOVA balance.\n\n" +
+                $"separate from your main PENNIEWAIT balance.\n\n" +
                 $"{startMessage}\n\n" +
                 (invitesSent > 0
                     ? $"{invitesSent} invitation(s) have been sent. The first " +
@@ -605,7 +605,7 @@ public sealed class CreateCircleCommand
                 (inviteOnly
                     ? "Only the people you invited can join."
                     : "Anyone with the link can join until the circle is full.") +
-                "\n\n— MOVA";
+                "\n\n— PENNIEWAIT";
         }
     }
 

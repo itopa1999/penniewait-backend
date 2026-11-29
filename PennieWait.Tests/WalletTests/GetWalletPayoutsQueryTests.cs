@@ -381,7 +381,7 @@ public sealed class GetWalletPayoutsQueryTests : BaseTest
 
         var item = Assert.Single(result.Data!.Items.SelectMany(g => g.Activities));
         Assert.Equal("Main Balance Payout Successful", item.Title);
-        Assert.Equal("Added to your main MOVA balance", item.Subtitle);
+        Assert.Equal("Added to your main PENNIEWAIT balance", item.Subtitle);
         Assert.Equal("main", item.Destination);
     }
 

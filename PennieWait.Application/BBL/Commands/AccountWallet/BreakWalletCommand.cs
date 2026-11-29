@@ -170,8 +170,8 @@ public sealed class BreakWalletCommand
 
                 if (!credited)
                 {
-                    op.Error("Failed to credit main MOVA balance.");
-                    return new BaseResult<object>(HttpStatusCode.InternalServerError, "Failed to credit your MOVA balance. Please try again.");
+                    op.Error("Failed to credit main PENNIEWAIT balance.");
+                    return new BaseResult<object>(HttpStatusCode.InternalServerError, "Failed to credit your PENNIEWAIT balance. Please try again.");
                 }
 
                 breakTransaction.WalletId = null; 
@@ -184,7 +184,7 @@ public sealed class BreakWalletCommand
                         request.Email,
                         amountToReturn.ToDecimal().ToString("N2"),
                         EmailTemplateTransaction.Credit,
-                        "MOVA Main Balance",
+                        "PENNIEWAIT Main Balance",
                         reference,
                         DateTimeOffset.UtcNow.ToString("MMM dd, yyyy · HH:mm")
                     );
@@ -227,7 +227,7 @@ public sealed class BreakWalletCommand
                 NotificationType.Wallet,
                 $"{wallet.Name} wallet broken",
                 wallet.PayoutDestination == PayoutDestination.Main 
-                    ? $"₦{amountReturned:N0} has been added to your MOVA balance."
+                    ? $"₦{amountReturned:N0} has been added to your PENNIEWAIT balance."
                     : $"₦{amountReturned:N0} is now available in your wallet.",
                 $"/dashboard/scheduled/wallet/{wallet.Id}",
                 null,

@@ -282,10 +282,10 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
                 UserFirstName,
                 UserEmail,
                 It.Is<string>(m =>
-                    m.Contains("# Your MOVA account has been closed") &&
-                    m.Contains("**Thanks for trying MOVA.**") &&
+                    m.Contains("# Your PENNIEWAIT account has been closed") &&
+                    m.Contains("**Thanks for trying PENNIEWAIT.**") &&
                     m.Contains("Your account is now closed successfully.")),
-                "Your MOVA account has been closed"),
+                "Your PENNIEWAIT account has been closed"),
             Times.Once);
     }
 

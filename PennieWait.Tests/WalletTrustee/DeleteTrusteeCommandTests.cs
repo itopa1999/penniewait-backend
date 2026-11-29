@@ -217,6 +217,6 @@
              "Jane Doe",
              "jane@test.com",
              It.Is<string>(m => m.Contains("Lucky") && m.Contains("removed you as their trustee")),
-             "You've been removed as a trustee on MOVA"), Times.Once);
+             "You've been removed as a trustee on PENNIEWAIT"), Times.Once);
      }
  }

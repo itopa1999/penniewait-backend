@@ -344,7 +344,7 @@ public sealed class RenewalService : IRenewalService
                     user.Email,
                     totalDebit.ToString("N2"),
                     EmailTemplateTransaction.Debit,
-                    "MOVA Main Balance",
+                    "PENNIEWAIT Main Balance",
                     $"renewal-debit-{wallet.Id:D12}".ToLowerInvariant(),
                     DateTimeOffset.UtcNow.ToString("MMM dd, yyyy · HH:mm")
                 );

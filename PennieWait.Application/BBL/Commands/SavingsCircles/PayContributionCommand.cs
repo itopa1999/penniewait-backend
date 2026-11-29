@@ -191,7 +191,7 @@ public sealed class PayContributionCommand
                     user.Email,
                     totalAmountDue.ToString("N2"),
                     EmailTemplateTransaction.Debit,
-                    "MOVA Main Balance",
+                    "PENNIEWAIT Main Balance",
                     paymentRef,
                     now.ToString("MMM dd, yyyy · HH:mm")
                 );

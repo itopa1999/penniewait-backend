@@ -191,12 +191,12 @@ public sealed class InviteTrusteeCommand
                 trusteeDisplayName,
                 trusteeEmail,
                 "# Trustee invitation\n\n" +
-                $"**{ownerName} has invited you to be their trustee on MOVA.**\n\n" +
+                $"**{ownerName} has invited you to be their trustee on PENNIEWAIT.**\n\n" +
                 "- As a trustee, you will be asked to approve or reject money releases from their wallets.\n" +
                 "- No money moves without your approval.\n\n" +
                 $"To accept or decline this invitation, open: {consentUrl}\n\n" +
                 $"This link expires in **{_trusteeOptions.InvitationExpiryHours} hours**. If you don't recognise this invitation, you can ignore it — it will expire automatically.",
-                $"{ownerName} invited you to be a trustee on MOVA");
+                $"{ownerName} invited you to be a trustee on PENNIEWAIT");
 
             op.Success(
                 $"Trustee invited. TrusteeId: {trustee.Id}, Email: {trusteeEmail}, " +

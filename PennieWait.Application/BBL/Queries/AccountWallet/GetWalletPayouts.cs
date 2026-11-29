@@ -237,17 +237,17 @@ public sealed class GetWalletPayouts
                     "Bank payout was reversed and returned to your wallet",
 
                 (PayoutStatus.Pending, PayoutDestination.Main) =>
-                    "Waiting to be added to your main MOVA balance",
+                    "Waiting to be added to your main PENNIEWAIT balance",
 
                 (PayoutStatus.Processing, PayoutDestination.Main) =>
-                    "Adding to your main MOVA balance",
+                    "Adding to your main PENNIEWAIT balance",
 
                 (PayoutStatus.Successful, PayoutDestination.Main) =>
-                    "Added to your main MOVA balance",
+                    "Added to your main PENNIEWAIT balance",
 
                 (PayoutStatus.Failed, PayoutDestination.Main) =>
                     string.IsNullOrWhiteSpace(failureReason)
-                        ? "Failed to add to your main MOVA balance"
+                        ? "Failed to add to your main PENNIEWAIT balance"
                         : failureReason!,
 
                 (PayoutStatus.Reversed, PayoutDestination.Main) =>

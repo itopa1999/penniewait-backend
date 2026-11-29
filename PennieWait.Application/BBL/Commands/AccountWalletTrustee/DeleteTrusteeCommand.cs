@@ -189,10 +189,10 @@ public sealed class DeleteTrusteeCommand
                     trusteeDisplay,
                     trusteeEmail,
                     "# Trustee access removed\n\n" +
-                    $"**{ownerName} has removed you as their trustee on MOVA.**\n\n" +
+                    $"**{ownerName} has removed you as their trustee on PENNIEWAIT.**\n\n" +
                     "- You no longer have any trustee duties for their wallets.\n" +
                     "- If this was unexpected, please reach out to them directly.",
-                    "You've been removed as a trustee on MOVA");
+                    "You've been removed as a trustee on PENNIEWAIT");
             }
 
             return new BaseResult<DeleteTrusteeResponseDto>(

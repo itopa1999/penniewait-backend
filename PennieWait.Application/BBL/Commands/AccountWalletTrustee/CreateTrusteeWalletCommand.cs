@@ -332,7 +332,7 @@ public sealed class CreateTrusteeWalletCommand
                 {
                     UserPublicId = request.UserPublicId,
                     WalletId = wallet.Id,
-                    Title = "MOVA Fee",
+                    Title = "PENNIEWAIT Fee",
                     Amount = Money.FromNaira(fees.TotalPennieWaitCharges),
                     Type = TransactionType.Fee,
                     Status = TransactionStatus.Completed,
@@ -361,7 +361,7 @@ public sealed class CreateTrusteeWalletCommand
                     request.Email,
                     totalUpfrontCharge.ToString("N2"),
                     EmailTemplateTransaction.Debit,
-                    "MOVA Main Balance",
+                    "PENNIEWAIT Main Balance",
                     walletTransaction.Reference,
                     DateTimeOffset.UtcNow.ToString("MMM dd, yyyy · HH:mm")
                 );
@@ -426,7 +426,7 @@ public sealed class CreateTrusteeWalletCommand
                 var trusteeEmailBody =
                     "# Trustee assignment\n\n" +
                     $"**Hi {trusteeDisplayName},**\n\n" +
-                    $"{ownerDisplayName} has made you the trustee on their \"{walletName}\" wallet on MOVA.\n\n" +
+                    $"{ownerDisplayName} has made you the trustee on their \"{walletName}\" wallet on PENNIEWAIT.\n\n" +
                     $"- The wallet currently holds **₦{request.TargetAmount:N0}**.\n" +
                     "- No money can leave it without your approval.\n" +
                     $"- Whenever {ownerDisplayName} requests a release, you will be notified and asked to approve or reject it.\n" +

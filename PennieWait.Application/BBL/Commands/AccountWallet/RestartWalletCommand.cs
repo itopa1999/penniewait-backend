@@ -330,7 +330,7 @@ public sealed class RestartWalletCommand
                     request.Email,
                     totalUpfrontCharge.ToString("N2"),
                     EmailTemplateTransaction.Debit,
-                    "MOVA Main Balance",
+                    "PENNIEWAIT Main Balance",
                     restartTx.Reference,
                     DateTimeOffset.UtcNow.ToString("MMM dd, yyyy · HH:mm")
                 );
@@ -386,7 +386,7 @@ public sealed class RestartWalletCommand
                 PayoutDestination.Wallet =>
                     "Releases will continue to land in your wallet available balance.",
                 PayoutDestination.Main =>
-                    "Releases will continue to be added to your main MOVA balance.",
+                    "Releases will continue to be added to your main PENNIEWAIT balance.",
                 _ => "Releases will continue on schedule."
             };
     }

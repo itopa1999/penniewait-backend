@@ -238,7 +238,7 @@ public sealed class ProcessScheduledReleasesJob
             PayoutDestination.Wallet =>
                 "and is now available in your wallet balance.",
             PayoutDestination.Main =>
-                "and has been added to your main MOVA balance.",
+                "and has been added to your main PENNIEWAIT balance.",
             PayoutDestination.Utilities =>
                 "and has been used to top up your utility.",
             _ => "and has been released."
@@ -362,27 +362,27 @@ public sealed class ProcessScheduledReleasesJob
                 $"**₦{amount:N0} has been released from your {walletName} wallet.**\n\n" +
                 "- The money is on its way to your linked bank account.\n" +
                 "- It should arrive within a few minutes.\n" +
-                "- MOVA will handle the next release on schedule.",
+                "- PENNIEWAIT will handle the next release on schedule.",
 
             PayoutDestination.Wallet =>
                 $"# Your {walletName} release is now available\n\n" +
                 $"**₦{amount:N0} has been released from your {walletName} wallet.**\n\n" +
                 "- The money is now available in your wallet balance.\n" +
                 "- You can withdraw it whenever you like.\n" +
-                "- MOVA will handle the next release on schedule.",
+                "- PENNIEWAIT will handle the next release on schedule.",
 
             PayoutDestination.Main =>
                 $"# Your {walletName} release has been added\n\n" +
                 $"**₦{amount:N0} has been released from your {walletName} wallet.**\n\n" +
-                "- The money is being added to your main MOVA balance.\n" +
-                "- You can spend it inside MOVA.\n" +
-                "- MOVA will handle the next release on schedule.",
+                "- The money is being added to your main PENNIEWAIT balance.\n" +
+                "- You can spend it inside PENNIEWAIT.\n" +
+                "- PENNIEWAIT will handle the next release on schedule.",
 
             PayoutDestination.Utilities =>
                 $"# Your {walletName} release has been used\n\n" +
                 $"**₦{amount:N0} has been released from your {walletName} wallet.**\n\n" +
                 "- The money has been used to top up your utility.\n" +
-                "- MOVA will handle the next release on schedule.",
+                "- PENNIEWAIT will handle the next release on schedule.",
 
             _ =>
                 $"# Your {walletName} release\n\n" +

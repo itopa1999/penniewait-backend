@@ -48,9 +48,9 @@ public sealed class EmailService : IEmailService
         var message = purpose switch
         {
             OtpPurpose.AccountVerification =>
-                "Use the one-time password below to verify your MOVA account.",
+                "Use the one-time password below to verify your PENNIEWAIT account.",
             OtpPurpose.PasswordReset =>
-                "Use the one-time password below to reset your MOVA account password.",
+                "Use the one-time password below to reset your PENNIEWAIT account password.",
             _ =>
                 "Use the one-time password below to complete your request."
         };
@@ -146,7 +146,7 @@ public sealed class EmailService : IEmailService
         var amountLabel = isCredit ? "AMOUNT RECEIVED" : "AMOUNT DEBITED";
         var amountPrefix = isCredit ? "+" : "-";
         var amountColor = isCredit ? "#1B6B3A" : "#DC2626"; 
-        var subject = isCredit ? "MOVA · Credit Alert" : "MOVA · Debit Alert";
+        var subject = isCredit ? "PENNIEWAIT · Credit Alert" : "PENNIEWAIT · Debit Alert";
 
         var body = await _renderer.RenderAsync(
             "TransactionEmailTemplate.html",

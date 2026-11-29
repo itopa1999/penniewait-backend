@@ -111,7 +111,7 @@ public sealed class SmsService : ISmsService
                 _ => "verification",
             };
 
-        return $"Your MOVA {purposeLabel} code is {otp}. " +
+        return $"Your PENNIEWAIT {purposeLabel} code is {otp}. " +
                "It expires in 2 minutes. Never share this code with anyone.";
     }
 

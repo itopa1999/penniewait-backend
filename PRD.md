@@ -2,11 +2,11 @@
 
 **Status:** Draft, derived from the current codebase  
 **Generated:** 2026-10-05  
-**Product:** MOVA controlled-access wallets
+**Product:** PENNIEWAIT controlled-access wallets
 
 ## 1. Summary
 
-MOVA helps customers control when they can access their money. Customers fund a main account, move money into wallets, set their own release rules and schedules, and MOVA keeps that money unavailable until a release is due. When it is due, MOVA releases the money to the configured destination, including a linked bank account.
+PENNIEWAIT helps customers control when they can access their money. Customers fund a main account, move money into wallets, set their own release rules and schedules, and PENNIEWAIT keeps that money unavailable until a release is due. When it is due, PENNIEWAIT releases the money to the configured destination, including a linked bank account.
 
 The product combines account funding and payment-provider integrations with wallet management, a schedule engine, transaction history, and asynchronous payout and notification processing. This document describes the product implied by the implemented domain model, application flows, API surface, and project walkthrough. It is not a substitute for legal, compliance, or payment-provider approval.
 
@@ -277,7 +277,7 @@ These are contract questions to resolve while converting this draft into a launc
 
 ## 11. Product vocabulary
 
-MOVA uses three distinct controlled-money primitives:
+PENNIEWAIT uses three distinct controlled-money primitives:
 
 - **Scheduled Wallet:** control access to the customer's own money through release rules and schedules.
 - **Trustee Wallet:** control the release/allocation of money associated with a designated beneficiary or trusted person.

@@ -2,7 +2,7 @@
 
 ## 1. What PennieWait Is
 
-PennieWait is a scheduled-wallet platform. A user funds a main account, creates a wallet with a target amount, chooses how funds should be released over time, and selects whether each release goes to the wallet's available balance, the main MOVA balance, or a linked bank account.
+PennieWait is a scheduled-wallet platform. A user funds a main account, creates a wallet with a target amount, chooses how funds should be released over time, and selects whether each release goes to the wallet's available balance, the main PENNIEWAIT balance, or a linked bank account.
 
 The core idea is:
 
@@ -250,7 +250,7 @@ Wallet locked:        NGN 30,000
 Wallet available:     NGN 0
 ```
 
-The debit, wallet, wallet rule, first release, creation transaction, ledger entry, and MOVA-fee transaction are saved within the unit-of-work transaction. If wallet creation fails, the balance debit is rolled back. Current validation requires a target of at least ₦2,000, a release amount of at least ₦100 not greater than the target, a valid category, and a supported destination. Bank destination additionally requires the customer's own active bank account and consent. Bank destinations include a per-release payout fee in the upfront charge; wallet and main destinations do not. Current `WalletFeeHelper` calculates a creation fee of `floor(target * 1.3%) + ₦5`. Bank payout fees are per release: ₦10 for a release up to ₦5,000, ₦25 up to ₦50,000, and ₦50 above that; a further ₦50 stamp duty is included for a release of at least ₦10,000. Wallet and Main destinations have no payout fee in this helper.
+The debit, wallet, wallet rule, first release, creation transaction, ledger entry, and PENNIEWAIT-fee transaction are saved within the unit-of-work transaction. If wallet creation fails, the balance debit is rolled back. Current validation requires a target of at least ₦2,000, a release amount of at least ₦100 not greater than the target, a valid category, and a supported destination. Bank destination additionally requires the customer's own active bank account and consent. Bank destinations include a per-release payout fee in the upfront charge; wallet and main destinations do not. Current `WalletFeeHelper` calculates a creation fee of `floor(target * 1.3%) + ₦5`. Bank payout fees are per release: ₦10 for a release up to ₦5,000, ₦25 up to ₦50,000, and ₦50 above that; a further ₦50 stamp duty is included for a release of at least ₦10,000. Wallet and Main destinations have no payout fee in this helper.
 
 ### Wallet behavior rules
 
@@ -325,7 +325,7 @@ The command performs this sequence:
 4. Use `ISchedulePreviewService` to validate the schedule and determine the release count.
 5. Calculate the creation fee and, for Bank destination, per-release payout fees.
 6. Begin a database transaction and debit target plus upfront fees from the main balance.
-7. Save the wallet, creation transaction and ledger entry, MOVA-fee transaction, and wallet rule with its computed end date.
+7. Save the wallet, creation transaction and ledger entry, PENNIEWAIT-fee transaction, and wallet rule with its computed end date.
 8. Call `IWalletRuleService.GetNextReleaseAsync()` and save only the first scheduled release.
 9. Commit the transaction.
 10. Return the wallet ID, first release date, notification status, and new main balance.
@@ -681,7 +681,7 @@ GET    /api/v1/bank-account/funding-method
 GET    /api/v1/bank-account/payment/callback     anonymous
 ```
 
-### MOVA dashboard, notifications, and feature flags (`/api/v1/penniewait`, authenticated)
+### PENNIEWAIT dashboard, notifications, and feature flags (`/api/v1/penniewait`, authenticated)
 
 ```text
 GET   /api/v1/penniewait/home
@@ -788,7 +788,7 @@ The following are not fully implemented or exposed by the current API and should
 
 ## 23. Planned Product Concepts: Trustee and Circle / AJo
 
-**Important status note:** Trustee and Circle/AJo are product concepts for the MOVA roadmap. The current implementation described in this walkthrough does not establish that either feature is implemented, exposed through an API, or ready to handle real customer funds. Do not infer implementation from this documentation.
+**Important status note:** Trustee and Circle/AJo are product concepts for the PENNIEWAIT roadmap. The current implementation described in this walkthrough does not establish that either feature is implemented, exposed through an API, or ready to handle real customer funds. Do not infer implementation from this documentation.
 
 These concepts are separate from the existing personal Scheduled Wallet flow.
 
@@ -854,7 +854,7 @@ Before implementation, specify:
 - Moderator powers, member permissions, membership limits, invitation expiry, and approval/revocation behavior.
 - Contribution amount, frequency, deadlines, grace periods, and cycle activation requirements.
 - Payout order selection, whether it can be changed, and how changes are approved and audited.
-- Handling of late or missed contributions, defaults, disputes, member exit/repenniewaitl, replacement members, and incomplete cycles.
+- Handling of late or missed contributions, defaults, disputes, member exit/remove, replacement members, and incomplete cycles.
 - Whether payouts are conditional on all contributions being received and what happens when a cycle is short.
 - Who legally owns contributed funds while pooled, who controls them, and who is responsible for settlement.
 - Provider integration, reconciliation, refunds, failed payouts, fraud controls, and regulatory/licensing requirements.

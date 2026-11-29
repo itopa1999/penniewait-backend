@@ -172,6 +172,6 @@ public sealed class InviteTrusteeCommandTests : BaseTest
             "Jane Doe",
             "jane@test.com",
             It.Is<string>(m => m.Contains($"{FrontendBaseUrl}/trustee/wallet/consent/")),
-            "Lucky invited you to be a trustee on MOVA"), Times.Once);
+            "Lucky invited you to be a trustee on PENNIEWAIT"), Times.Once);
     }
 }

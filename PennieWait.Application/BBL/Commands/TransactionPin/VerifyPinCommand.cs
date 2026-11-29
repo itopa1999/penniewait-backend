@@ -175,7 +175,7 @@ public sealed class VerifyPinCommand
                             "# Transaction PIN temporarily locked\n\n" +
                             "**We locked your PIN for 1 hour** after 3 incorrect attempts.\n\n" +
                             "- Please try again in 1 hour.\n" +
-                            "- If you did not make these attempts, contact MOVA support immediately.\n\n" +
+                            "- If you did not make these attempts, contact PENNIEWAIT support immediately.\n\n" +
                             "We take security seriously and protect your account on repeated failed attempts.",
                             "Transaction PIN temporarily locked");
                     }

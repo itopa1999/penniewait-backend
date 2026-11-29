@@ -1,4 +1,4 @@
-# MOVA Production Checklist
+# PENNIEWAIT Production Checklist
 
 🔴 = blocker if unresolved
 
@@ -237,7 +237,7 @@
 - [ ] Logout and login again
 - [ ] Failure paths tested
 
-## 26. 🔥 "Attack MOVA" test
+## 26. 🔥 "Attack PENNIEWAIT" test
 
 ### As a malicious user
 - [ ] Change another user's wallet ID

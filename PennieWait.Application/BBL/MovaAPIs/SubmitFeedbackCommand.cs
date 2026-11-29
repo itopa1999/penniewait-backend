@@ -199,7 +199,7 @@ public sealed class SubmitFeedbackCommand
                     email,
                     "# Feedback received\n\n" +
                     $"**{inAppMessage}**\n\n" +
-                    "- Your input helps us improve MOVA for everyone.\n" +
+                    "- Your input helps us improve PENNIEWAIT for everyone.\n" +
                     "- We appreciate the time you took to share it.",
                     "We received your feedback");
             }

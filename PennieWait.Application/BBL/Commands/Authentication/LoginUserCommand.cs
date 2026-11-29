@@ -362,7 +362,7 @@ public sealed class LoginUserCommand
                 userPublicId,
                 NotificationType.System,
                 "New device login",
-                $"Your MOVA account was just accessed from a new device " +
+                $"Your PENNIEWAIT account was just accessed from a new device " +
                 $"If this wasn't you, please change your password and review your account.",
                 null,
                 null,
@@ -376,7 +376,7 @@ public sealed class LoginUserCommand
             var body =
                 "# New device login detected\n\n" +
                 $"**Hi {firstName},**\n\n" +
-                "We noticed a login to your MOVA account from a device we don't recognise.\n\n" +
+                "We noticed a login to your PENNIEWAIT account from a device we don't recognise.\n\n" +
                 $"- Device reference: **{shortDeviceId}**\n" +
                 $"- Time: **{DateTimeOffset.UtcNow:MMM d, yyyy h:mm tt} UTC**\n\n" +
                 "If this was you, you can ignore this message — we will remember this device.\n\n" +
@@ -384,13 +384,13 @@ public sealed class LoginUserCommand
                 "- Change your password immediately\n" +
                 "- Review your recent activity\n" +
                 "- Contact support if anything looks wrong\n\n" +
-                "— The MOVA team";
+                "— The PENNIEWAIT team";
 
             _notificationQueue.QueueNotificationEmail(
                 firstName,
                 email,
                 body,
-                "New device login to your MOVA account");
+                "New device login to your PENNIEWAIT account");
         }
     }
 }

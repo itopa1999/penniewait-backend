@@ -293,7 +293,7 @@ public sealed class AddBankAccount
                 request.UserPublicId,
                 NotificationType.System,
                 "Bank account added",
-                $"{bankAccount.AccountName} ({bankAccount.BankName}) has been linked to your MOVA account.",
+                $"{bankAccount.AccountName} ({bankAccount.BankName}) has been linked to your PENNIEWAIT account.",
                 "/dashboard/bank",
                 null,
                 CancellationToken.None);
@@ -304,7 +304,7 @@ public sealed class AddBankAccount
                     request.FirstName,
                     request.Email,
                     "# Bank account linked\n\n" +
-                    $"**{bankAccount.AccountName} ({bankAccount.BankName})** has been linked to your MOVA account.\n\n" +
+                    $"**{bankAccount.AccountName} ({bankAccount.BankName})** has been linked to your PENNIEWAIT account.\n\n" +
                     "- You can now use this account to receive releases.\n" +
                     "- We will send future payouts to this account when due.",
                     "Your bank account has been linked");

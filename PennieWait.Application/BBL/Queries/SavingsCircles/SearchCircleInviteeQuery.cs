@@ -69,7 +69,7 @@ public sealed class SearchCircleInviteeQuery
                 op.Warning($"Invalid search term: {request.SearchTerm}");
                 return new BaseResult<SearchCircleInviteeResponseDto>(
                     HttpStatusCode.BadRequest,
-                    "Enter a valid email, 10-11 digit phone number, or MOVA public ID.");
+                    "Enter a valid email, 10-11 digit phone number, or PENNIEWAIT public ID.");
             }
 
             if (string.Equals(normalized, request.UserPublicId, StringComparison.OrdinalIgnoreCase))
@@ -91,11 +91,11 @@ public sealed class SearchCircleInviteeQuery
 
             if (user is null)
             {
-                op.Success($"No MOVA user for '{normalized}'.");
+                op.Success($"No PENNIEWAIT user for '{normalized}'.");
 
                 return new BaseResult<SearchCircleInviteeResponseDto>(
                     HttpStatusCode.OK,
-                    "No MOVA account found for this identifier.",
+                    "No PENNIEWAIT account found for this identifier.",
                     new SearchCircleInviteeResponseDto
                     {
                         Found = false,

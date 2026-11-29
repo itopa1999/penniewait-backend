@@ -202,7 +202,7 @@ public sealed class ChangePinCommand
                     "**Your transaction PIN was changed successfully.**\n\n" +
                     "- If you didn't make this change, contact support immediately to secure your account.\n" +
                     "- We recommend reviewing your recent wallet activity.",
-                    "Your MOVA transaction PIN was changed");
+                    "Your PENNIEWAIT transaction PIN was changed");
             }
 
             return new BaseResult<object>(

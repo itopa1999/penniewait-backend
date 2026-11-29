@@ -324,7 +324,7 @@ public sealed class WithdrawalCommand
                     $"**{notificationMessage}**\n\n" +
                     "- Your withdrawal request has been recorded.\n" +
                     "- The payment is currently processing.",
-                    "Your MOVA withdrawal has been initiated");
+                    "Your PENNIEWAIT withdrawal has been initiated");
             }
 
             return new BaseResult<WithdrawalResponse>(

@@ -159,6 +159,6 @@ public sealed class ResendTrusteeInvitationCommandTests : BaseTest
             "Jane Doe",
             "jane@test.com",
             It.Is<string>(m => m.Contains($"{FrontendBaseUrl}/trustee/wallet/consent/")),
-            "Lucky resent their trustee invitation on MOVA"), Times.Once);
+            "Lucky resent their trustee invitation on PENNIEWAIT"), Times.Once);
     }
 }

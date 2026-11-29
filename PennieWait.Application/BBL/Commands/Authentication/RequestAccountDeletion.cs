@@ -161,7 +161,7 @@ public sealed class RequestAccountDeletion
                 request.UserPublicId,
                 NotificationType.Account,
                 "Account deletion confirmed",
-                "Your account has been closed. Thank you for using MOVA — we hope to see you again.",
+                "Your account has been closed. Thank you for using PENNIEWAIT — we hope to see you again.",
                 "/",
                 null,
                 CancellationToken.None);
@@ -169,12 +169,12 @@ public sealed class RequestAccountDeletion
             _notificationQueue.QueueNotificationEmail(
                 user.FirstName,
                 user.Email,
-                "# Your MOVA account has been closed\n\n" +
-                "**Thanks for trying MOVA.**\n\n" +
+                "# Your PENNIEWAIT account has been closed\n\n" +
+                "**Thanks for trying PENNIEWAIT.**\n\n" +
                 "- Your account is now closed successfully.\n" +
                 "- We appreciate you giving us the opportunity to serve you.\n\n" +
                 "If you ever want to return, our support team will be happy to help you set up a new account.",
-                "Your MOVA account has been closed");
+                "Your PENNIEWAIT account has been closed");
 
             op.Success("Account deletion request completed.");
 

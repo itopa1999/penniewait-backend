@@ -147,7 +147,7 @@ public sealed class AcceptTrusteeConsentCommand
                     owner.FirstName ?? string.Empty,
                     owner.Email,
                     "# Your trustee accepted the invitation\n\n" +
-                    $"**{trusteeDisplay} has accepted to be your trustee on MOVA.**\n\n" +
+                    $"**{trusteeDisplay} has accepted to be your trustee on PENNIEWAIT.**\n\n" +
                     "- You can now select them when creating a trustee wallet.\n" +
                     "- Every release from that wallet will need their approval within a 3-hour window.\n" +
                     "- No money moves without their approval.",

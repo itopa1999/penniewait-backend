@@ -193,7 +193,7 @@ public sealed class BackgroundTaskJob
                 {
                     UserPublicId = UserPublicId,
                     WalletId = null,
-                    Title = "MOVA circle fee",
+                    Title = "PENNIEWAIT circle fee",
                     Provider = null,
                     Amount = Money.FromNaira(TotalPennieWaitFees),
                     Type = TransactionType.Fee,
@@ -269,7 +269,7 @@ public sealed class BackgroundTaskJob
                     user.Email,
                     TotalUpfrontCharge.ToString("N2"),
                     EmailTemplateTransaction.Debit,
-                    "MOVA Main Balance",
+                    "PENNIEWAIT Main Balance",
                     mainReference,
                     DateTimeOffset.UtcNow.ToString("MMM dd, yyyy · HH:mm")
                 );
@@ -365,7 +365,7 @@ public sealed class BackgroundTaskJob
 
             var emailBody =
                 $"# You’ve been invited to \"{circle.Name}\"\n\n" +
-                $"{organizerName} has invited you to join the \"{circle.Name}\" circle on MOVA.\n\n" +
+                $"{organizerName} has invited you to join the \"{circle.Name}\" circle on PENNIEWAIT.\n\n" +
                 $"**About the circle**\n\n" +
                 $"- {circle.MemberCount} members · ₦{circle.ContributionAmount.ToDecimal():N0} / {frequencyLabel}\n" +
                 $"- Round pool: ₦{circle.ContributionAmount.ToDecimal() * circle.MemberCount:N0} · Each member receives the pot once\n\n" +
@@ -373,11 +373,11 @@ public sealed class BackgroundTaskJob
                 $"{circle.MemberCount - 1} invitees (after the organizer) to accept will " +
                 $"secure a slot — so accept early to guarantee yours.\n\n" +
                 $"**To accept or decline, open:** [View invitation]({inviteLink})\n\n" +
-                $"Sign in or create a MOVA account with this email address to join. " +
+                $"Sign in or create a PENNIEWAIT account with this email address to join. " +
                 $"Your invite is linked to this address — anyone else using the link " +
                 $"will be rejected.\n\n" +
                 $"If you don't recognize this invitation, you can safely ignore this email.\n\n" +
-                "— MOVA";
+                "— PENNIEWAIT";
 
             _notificationQueue.QueueNotificationEmail(
                 member.DisplayName ?? "Invitee",

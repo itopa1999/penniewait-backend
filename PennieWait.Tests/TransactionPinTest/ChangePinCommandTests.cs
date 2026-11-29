@@ -535,7 +535,7 @@ public sealed class ChangePinCommandTests : BaseTest
                 UserFirstName,
                 UserEmail,
                 It.Is<string>(m => m.Contains("transaction PIN was changed")),
-                "Your MOVA transaction PIN was changed"),
+                "Your PENNIEWAIT transaction PIN was changed"),
             Times.Once);
     }
 

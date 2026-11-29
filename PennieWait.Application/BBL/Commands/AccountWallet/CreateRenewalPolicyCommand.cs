@@ -366,10 +366,10 @@ public sealed class CreateRenewalPolicyCommand
             var triggerClause = triggerType switch
             {
                 RenewalTriggerType.OnCompletion =>
-                    "MOVA will refill this wallet automatically when it completes.",
+                    "PENNIEWAIT will refill this wallet automatically when it completes.",
                 RenewalTriggerType.OnThreshold =>
-                    "MOVA will refill this wallet automatically when its balance drops below your threshold.",
-                _ => "MOVA will refill this wallet automatically."
+                    "PENNIEWAIT will refill this wallet automatically when its balance drops below your threshold.",
+                _ => "PENNIEWAIT will refill this wallet automatically."
             };
 
             var refillBehaviourClause = refillUntilExhausted
@@ -386,10 +386,10 @@ public sealed class CreateRenewalPolicyCommand
             var triggerClause = triggerType switch
             {
                 RenewalTriggerType.OnCompletion =>
-                    "MOVA will refill this wallet automatically when it completes.",
+                    "PENNIEWAIT will refill this wallet automatically when it completes.",
                 RenewalTriggerType.OnThreshold =>
-                    "MOVA will refill this wallet automatically when its balance drops below your threshold.",
-                _ => "MOVA will refill this wallet automatically."
+                    "PENNIEWAIT will refill this wallet automatically when its balance drops below your threshold.",
+                _ => "PENNIEWAIT will refill this wallet automatically."
             };
 
             var refillBehaviourClause = refillUntilExhausted
