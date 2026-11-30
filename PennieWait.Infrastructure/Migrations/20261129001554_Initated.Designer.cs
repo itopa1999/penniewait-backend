@@ -5,15 +5,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using PennieWait.Infrastructure.Persistence;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using PennieWait.Infrastructure.Persistence;
 
 #nullable disable
 
 namespace PennieWait.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261126135352_Initated")]
+    [Migration("20261129001554_Initated")]
     partial class Initated
     {
         /// <inheritdoc />

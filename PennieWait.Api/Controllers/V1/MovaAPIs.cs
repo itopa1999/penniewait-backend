@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using PennieWait.Api.Configurations;
 using PennieWait.Api.RateLimiting;
 using PennieWait.Application.BBL.PennieWaitAPIs;
-using PennieWait.Shared.Common;
 using static PennieWait.Application.BBL.PennieWaitAPIs.GetNotificationsQuery;
 using static PennieWait.Application.BBL.PennieWaitAPIs.HomeQuery;
 using static PennieWait.Application.BBL.PennieWaitAPIs.SubmitFeedbackCommand;
@@ -138,6 +137,32 @@ public class PennieWaitController(
     {
         var result = await _mediator.Send(
             new GetNotificationsQuery.Query
+            {
+                UserPublicId = UserPublicId ?? string.Empty,
+                UnreadOnly = unreadOnly,
+            },
+            cancellationToken);
+
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+
+
+    /// <summary>
+    /// Returns the authenticated customer's notifications, optionally only
+    /// the unread ones.
+    /// </summary>
+    [HttpGet("calculate-fee")]
+    [Authorize(Roles = Roles.Customer)]
+    [EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<List<CalculateFeeDto>>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> CalculateFee(
+        [FromQuery] bool unreadOnly = false,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(
+            new CalculateFeeQuery.Query
             {
                 UserPublicId = UserPublicId ?? string.Empty,
                 UnreadOnly = unreadOnly,
