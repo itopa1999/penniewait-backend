@@ -13,6 +13,8 @@ using PennieWait.Shared.Constants;
 using PennieWait.Shared.Common.Results;
 using Asp.Versioning;
 using PennieWait.Api.Filters;
+using static PennieWait.Application.BBL.PennieWaitAPIs.CalculateFeeQuery;
+using PennieWait.Domain.Enums;
 
 namespace PennieWait.Api.Controllers.V1;
 
@@ -149,23 +151,29 @@ public class PennieWaitController(
 
 
     /// <summary>
-    /// Returns the authenticated customer's notifications, optionally only
-    /// the unread ones.
+    /// Calculates the PennieWait charges (creation fee + payout fees) and the
+    /// total upfront charge for a given target amount, release amount,
+    /// payout destination and number of releases.
     /// </summary>
     [HttpGet("calculate-fee")]
     [Authorize(Roles = Roles.Customer)]
     [EnableRateLimiting(RateLimitPolicies.Read)]
-    [ProducesResponseType(typeof(BaseResult<List<CalculateFeeDto>>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult<CalculateFeeDto>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     public async Task<IActionResult> CalculateFee(
-        [FromQuery] bool unreadOnly = false,
+        [FromQuery] decimal targetAmount,
+        [FromQuery] decimal releaseAmount,
+        [FromQuery] PayoutDestination payoutDestination,
+        [FromQuery] int releases = 1,
         CancellationToken cancellationToken = default)
     {
         var result = await _mediator.Send(
             new CalculateFeeQuery.Query
             {
-                UserPublicId = UserPublicId ?? string.Empty,
-                UnreadOnly = unreadOnly,
+                TargetAmount = targetAmount,
+                ReleaseAmount = releaseAmount,
+                PayoutDestination = payoutDestination,
+                Releases = releases,
             },
             cancellationToken);
 
