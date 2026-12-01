@@ -3,7 +3,6 @@ using System.Text.Json;
 using Moq;
 using MediatR;
 using PennieWait.Application.BBL.Queries.AccountWallet;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Domain.ValueObjects;
@@ -17,16 +16,13 @@ public sealed class WalletDetailsQueryTests : BaseTest
 {
     private const string UserPublicId = "user_wallet_details";
     private const string OtherUserPublicId = "someone_else";
-    private const long UserId = 42;
 
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<IMediator> _mediator = new();
 
     private WalletDetailsQuery.Handler CreateHandler()
     {
         return new WalletDetailsQuery.Handler(
             UnitOfWork,
-            _identityService.Object,
             _mediator.Object);
     }
 
@@ -43,25 +39,18 @@ public sealed class WalletDetailsQueryTests : BaseTest
 
     private void SetupUserExists(string publicId = UserPublicId)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                UserId, publicId, "Lucky", null, "Starboy",
-                "user@penniewait.app", "08050000000", null,
-                Money.FromNaira(0), OnboardingStage.Completed, string.Empty,
-                true, true, true, false,
-                string.Empty, DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            PublicId = publicId,
+            Email = "user@penniewait.app",
+            FirstName = "Lucky",
+            LastName = "Starboy",
+        });
+        Context.SaveChanges();
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
     }
 
     private void SetupSchedulePreview(

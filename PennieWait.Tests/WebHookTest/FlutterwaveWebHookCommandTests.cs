@@ -128,28 +128,17 @@ public sealed class FlutterwaveWebHookCommandTests : BaseTest
         string email = UserEmail,
         string firstName = UserFirstName)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                firstName,
-                null,
-                "Starboy",
-                email,
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = email,
+            PhoneNumber = "08050000000",
+            FirstName = firstName,
+            LastName = "Starboy",
+            OnboardingStage = OnboardingStage.Completed,
+        });
+        Context.SaveChanges();
     }
 
     // ---------------------------------------------------------
@@ -496,7 +485,7 @@ public sealed class FlutterwaveWebHookCommandTests : BaseTest
 
         _identityService.Verify(
             x => x.CreditBalanceAsync(
-                UserPublicId,
+                It.Is<User>(user => user.PublicId == UserPublicId),
                 Amount,
                 It.IsAny<CancellationToken>()),
             Times.Once);

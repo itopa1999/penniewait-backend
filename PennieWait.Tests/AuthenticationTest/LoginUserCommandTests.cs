@@ -82,20 +82,14 @@ public sealed class LoginUserCommandTests : BaseTest
 
     private void SetupPermissions(UserPermissionsDto? permissions = null)
     {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(permissions ?? BuildPermissions());
-    }
-
-    private void SetupPermissionsReturnsNull()
-    {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserPermissionsDto?)null);
+        var user = Context.UserDetails.Single(x => x.PublicId == UserPublicId);
+        var value = permissions ?? BuildPermissions();
+        user.AccountStatus = value.AccountStatus;
+        if (Enum.TryParse<AccountRestrictionReason>(value.RestrictionReason, out var reason))
+            user.RestrictionReason = reason;
+        user.RestrictionReasonDetails = value.RestrictionReasonDetails;
+        user.RestrictionExpiresAt = value.RestrictionExpiresAt;
+        Context.SaveChanges();
     }
 
     private void SetupBlockedByStatus(
@@ -130,44 +124,33 @@ public sealed class LoginUserCommandTests : BaseTest
         string? phone = UserPhone,
         string? profilePicture = null)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                "Lucky",
-                null,
-                "Starboy",
-                email,
-                phone,
-                profilePicture,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = email ?? string.Empty,
+            PhoneNumber = phone ?? string.Empty,
+            FirstName = "Lucky",
+            LastName = "Starboy",
+            ProfilePicture = profilePicture,
+            EmailConfirmed = true,
+            PhoneNumberConfirmed = true,
+            OnboardingStage = OnboardingStage.Completed,
+        });
+        Context.SaveChanges();
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        Assert.Empty(Context.UserDetails);
     }
 
     private void SetupAccountVerified(bool verified = true)
     {
-        _identityService
-            .Setup(x => x.IsAccountVerifiedAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(verified);
+        var user = Context.UserDetails.Single(x => x.PublicId == UserPublicId);
+        user.EmailConfirmed = verified;
+        user.PhoneNumberConfirmed = verified;
+        Context.SaveChanges();
     }
 
     private void SetupPasswordCheck(bool valid = true)
@@ -472,7 +455,11 @@ public sealed class LoginUserCommandTests : BaseTest
         await handler.Handle(CreateCommand(), default);
 
         _identityService.Verify(
-            x => x.GetPermissionsAsync(
+            x => x.IsLockedOutAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _identityService.Verify(
+            x => x.CheckPasswordAsync(
+                It.IsAny<long>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
@@ -614,10 +601,9 @@ public sealed class LoginUserCommandTests : BaseTest
     // =========================================================
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_ReturnsBadRequest()
+    public async Task Handle_WhenUserIsMissing_ReturnsBadRequest()
     {
-        SetupUserExists();
-        SetupPermissionsReturnsNull();
+        SetupUserNotFound();
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
@@ -628,10 +614,9 @@ public sealed class LoginUserCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_DoesNotCheckLockout()
+    public async Task Handle_WhenUserIsMissing_DoesNotCheckLockout()
     {
-        SetupUserExists();
-        SetupPermissionsReturnsNull();
+        SetupUserNotFound();
 
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
@@ -644,10 +629,9 @@ public sealed class LoginUserCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_DoesNotCheckPassword()
+    public async Task Handle_WhenUserIsMissing_DoesNotCheckPassword()
     {
-        SetupUserExists();
-        SetupPermissionsReturnsNull();
+        SetupUserNotFound();
 
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
@@ -957,15 +941,12 @@ public sealed class LoginUserCommandTests : BaseTest
         SetupUserExists();
         SetupPermissions();
         SetupLockedOut(DateTimeOffset.UtcNow.AddMinutes(10));
+        SetupAccountVerified(verified: false);
 
         var handler = CreateHandler();
-        await handler.Handle(CreateCommand(), default);
+        var result = await handler.Handle(CreateCommand(), default);
 
-        _identityService.Verify(
-            x => x.IsAccountVerifiedAsync(
-                It.IsAny<long>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
     }
 
     [Fact]

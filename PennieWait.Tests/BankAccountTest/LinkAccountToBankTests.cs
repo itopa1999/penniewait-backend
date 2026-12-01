@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.BanksAccount;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
@@ -26,19 +25,28 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
     private const string BankImageUrl = "https://example.com/gtb.png";
 
     private readonly Mock<INotificationQueue> _notifications = new();
-    private readonly Mock<IIdentityService> _identityService = new();
-
-    public LinkAccountToBankTests()
-    {
-        SetupPermissions();
-    }
+    private UserAccountStatus _userAccountStatus = UserAccountStatus.Active;
+    private bool _seedUser = true;
 
     private LinkAccountToBank.Handler CreateHandler()
     {
+        if (_seedUser &&
+            !Context.UserDetails.Any(x => x.PublicId == UserPublicId))
+        {
+            Context.UserDetails.Add(new User
+            {
+                PublicId = UserPublicId,
+                Email = UserEmail,
+                FirstName = UserFirstName,
+                AccountStatus = _userAccountStatus,
+            });
+            Context.SaveChanges();
+            UnitOfWork.ResetCounts();
+        }
+
         return new LinkAccountToBank.Handler(
             UnitOfWork,
             _notifications.Object,
-            _identityService.Object,
             PinChallenge.Object,
             Mock.Of<ILogger<LinkAccountToBank.Handler>>());
     }
@@ -60,39 +68,16 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
         };
     }
 
-    private void SetupPermissions(
-        bool canPerformSensitiveOperations = true,
-        string statusLabel = "Active",
-        string statusDescription = "Your account is in good standing and fully operational.",
-        string? restrictionReason = null)
+    private void SetupPermissions(bool canPerformSensitiveOperations = true)
     {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserPermissionsDto(
-                UserPublicId,
-                UserAccountStatus.Active,
-                statusLabel,
-                statusDescription,
-                true,
-                true,
-                canPerformSensitiveOperations,
-                true,
-                true,
-                restrictionReason,
-                null,
-                null,
-                null));
+        _userAccountStatus = canPerformSensitiveOperations
+            ? UserAccountStatus.Active
+            : UserAccountStatus.Restricted;
     }
 
     private void SetupPermissionsNull()
     {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserPermissionsDto?)null);
+        _seedUser = false;
     }
 
     private async Task<Wallet> SeedWalletAsync(
@@ -511,11 +496,6 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal("User identity is required.", result.Message);
 
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
@@ -531,8 +511,8 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
             default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.InternalServerError, result.StatusCode);
-        Assert.Contains("couldn't verify", result.Message.ToLowerInvariant());
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
+        Assert.Equal("User not found.", result.Message);
     }
 
     [Fact]
@@ -603,9 +583,7 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
         var wallet = await SeedWalletAsync();
         var bank = await SeedBankAccountAsync();
         SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusLabel: "Restricted",
-            statusDescription: "Some features are temporarily limited. Existing wallets and releases continue normally.");
+            canPerformSensitiveOperations: false);
 
         var handler = CreateHandler();
         var result = await handler.Handle(
@@ -625,8 +603,7 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
         var wallet = await SeedWalletAsync();
         var bank = await SeedBankAccountAsync();
         SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusDescription: string.Empty);
+            canPerformSensitiveOperations: false);
 
         var handler = CreateHandler();
         var result = await handler.Handle(
@@ -635,7 +612,7 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Contains("temporarily limited", result.Message.ToLowerInvariant());
     }
 
     [Fact]
@@ -644,8 +621,7 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
         var wallet = await SeedWalletAsync();
         var bank = await SeedBankAccountAsync();
         SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusDescription: "   ");
+            canPerformSensitiveOperations: false);
 
         var handler = CreateHandler();
         var result = await handler.Handle(
@@ -654,7 +630,7 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Contains("temporarily limited", result.Message.ToLowerInvariant());
     }
 
     [Fact]
@@ -747,12 +723,6 @@ public sealed class LinkAccountToBankTests : BaseTestWithPinChallenge
             default);
 
         Assert.True(result.IsSuccess);
-
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()),
-            Times.Once);
 
         var reloaded = await Context.Wallets
             .AsNoTracking()

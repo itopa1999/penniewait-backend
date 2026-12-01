@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.AccountWallet;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
@@ -15,47 +14,25 @@ public sealed class ToggleWalletStatusCommandTests : BaseTestWithPinChallenge
     private const string UserPublicId = "user_toggle_test";
 
     private readonly Mock<INotificationQueue> _notifications = new();
-    private readonly Mock<IIdentityService> _identityService = new();
-
-    public ToggleWalletStatusCommandTests()
-    {
-        SetupPermissions();
-    }
 
     private ToggleWalletStatusCommand.Handler CreateHandler()
     {
+        if (!Context.UserDetails.Any(x => x.PublicId == UserPublicId))
+        {
+            Context.UserDetails.Add(new User
+            {
+                PublicId = UserPublicId,
+                Email = "toggle-test@penniewait.app",
+            });
+            Context.SaveChanges();
+            UnitOfWork.ResetCounts();
+        }
+
         return new ToggleWalletStatusCommand.Handler(
             UnitOfWork,
             Mock.Of<ILogger<ToggleWalletStatusCommand.Handler>>(),
             _notifications.Object,
-            _identityService.Object,
             PinChallenge.Object);
-    }
-
-    private void SetupPermissions(
-        bool canPerformSensitiveOperations = true,
-        string statusLabel = "Active",
-        string statusDescription = "Your account is in good standing and fully operational.",
-        string? restrictionReason = null)
-    {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserPermissionsDto(
-                UserPublicId,
-                UserAccountStatus.Active,
-                statusLabel,
-                statusDescription,
-                true,
-                true,
-                canPerformSensitiveOperations,
-                true,
-                true,
-                restrictionReason,
-                null,
-                null,
-                null));
     }
 
     private ToggleWalletStatusCommand.Command CreateCommand(long walletId)

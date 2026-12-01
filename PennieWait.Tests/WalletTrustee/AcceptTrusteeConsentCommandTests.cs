@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.AccountWalletTrustee;
 using PennieWait.Application.Interfaces.Caching;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
@@ -24,14 +23,12 @@ public sealed class AcceptTrusteeConsentCommandTests : BaseTest
     private const string TrusteeName = "Jane Doe";
 
     private readonly Mock<INotificationQueue> _notifications = new();
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<ICacheService> _cache = new();
 
     private AcceptTrusteeConsentCommand.Handler CreateHandler()
     {
         return new AcceptTrusteeConsentCommand.Handler(
             UnitOfWork,
-            _identityService.Object,
             _notifications.Object,
             Mock.Of<ILogger<AcceptTrusteeConsentCommand.Handler>>(),
             _cache.Object);
@@ -53,37 +50,13 @@ public sealed class AcceptTrusteeConsentCommandTests : BaseTest
         string email = OwnerEmail,
         string firstName = OwnerFirstName)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                OwnerPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                1,
-                OwnerPublicId,
-                firstName,
-                null,
-                "Starboy",
-                email,
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                true,
-                true,
-                true,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
-    }
-
-    private void SetupOwnerNotFound()
-    {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                OwnerPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        Context.UserDetails.Add(new User
+        {
+            PublicId = OwnerPublicId,
+            Email = email,
+            FirstName = firstName,
+        });
+        Context.SaveChanges();
     }
 
     private async Task<PennieWait.Domain.Entities.WalletTrustee> SeedTrusteeAsync(
@@ -264,8 +237,6 @@ public sealed class AcceptTrusteeConsentCommandTests : BaseTest
 
         var token = "valid-token-12345678901234567890";
         await SeedTrusteeAsync(token);
-
-        SetupOwnerNotFound();
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(token), default);

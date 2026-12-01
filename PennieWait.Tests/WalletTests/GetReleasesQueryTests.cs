@@ -1,7 +1,6 @@
 using System.Net;
 using Moq;
 using PennieWait.Application.BBL.Queries.AccountWallet;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Application.Interfaces.Service;
 using PennieWait.Domain.Entities;
@@ -14,18 +13,15 @@ public sealed class GetReleasesQueryTests : BaseTest
 {
     private const string UserPublicId = "user_releases_test";
     private const string OtherUserPublicId = "someone_else";
-    private const long UserId = 42;
     private const string UserEmail = "user@penniewait.app";
     private const string UserFirstName = "Lucky";
 
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<IWalletRuleService> _walletRuleService = new();
 
     private GetReleasesQuery.Handler CreateHandler()
     {
         return new GetReleasesQuery.Handler(
             UnitOfWork,
-            _identityService.Object,
             _walletRuleService.Object);
     }
 
@@ -45,37 +41,18 @@ public sealed class GetReleasesQueryTests : BaseTest
         string email = UserEmail,
         string firstName = UserFirstName)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                UserId,
-                publicId,
-                firstName,
-                null,
-                "Starboy",
-                email,
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                true,
-                true,
-                true,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            PublicId = publicId,
+            Email = email,
+            FirstName = firstName,
+            LastName = "Starboy",
+        });
+        Context.SaveChanges();
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
     }
 
     private void SetupNextRelease(DateTimeOffset scheduledFor, decimal naira = 50m)
@@ -219,24 +196,20 @@ public sealed class GetReleasesQueryTests : BaseTest
 
         await handler.Handle(CreateQuery(userPublicId: ""), default);
 
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
-    public async Task Handle_WithUnknownUser_ReturnsNotFound()
+    public async Task Handle_WithUnknownUser_ReturnsEmptyResult()
     {
         SetupUserNotFound();
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateQuery(), default);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.NotFound, result.StatusCode);
-        Assert.Equal("User not found.", result.Message);
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Data!.TodayReleased);
+        Assert.Empty(result.Data.Scheduled);
+        Assert.Empty(result.Data.Upcoming);
     }
 
     [Fact]
@@ -538,7 +511,6 @@ public sealed class GetReleasesQueryTests : BaseTest
 
         var handler = new GetReleasesQuery.Handler(
             throwingUow.Object,
-            _identityService.Object,
             _walletRuleService.Object);
 
         var result = await handler.Handle(CreateQuery(), default);

@@ -7,7 +7,6 @@ using PennieWait.Application.BBL.Commands.AccountWalletTrustee;
 using PennieWait.Application.ExternalAPI;
 using PennieWait.Application.Helpers;
 using PennieWait.Application.Interfaces.Caching;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Application.Interfaces.Security;
 using PennieWait.Domain.Entities;
@@ -22,7 +21,6 @@ public sealed class ResendTrusteeInvitationCommandTests : BaseTest
     private const string OwnerFirstName = "Lucky";
     private const string FrontendBaseUrl = "https://penniewait.com";
 
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<INotificationQueue> _notifications = new();
     private readonly Mock<IPinChallenge> _pinChallenge = new();
     private readonly Mock<IOptions<TrusteeOptions>> _optionsMock = new();
@@ -53,7 +51,6 @@ public sealed class ResendTrusteeInvitationCommandTests : BaseTest
     private ResendTrusteeInvitationCommand.Handler CreateHandler()
     {
         return new ResendTrusteeInvitationCommand.Handler(
-            _identityService.Object,
             UnitOfWork,
             Mock.Of<ILogger<ResendTrusteeInvitationCommand.Handler>>(),
             _notifications.Object,

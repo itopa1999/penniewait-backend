@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.AccountWalletTrustee;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
@@ -22,13 +21,11 @@ public sealed class ApproveReleaseRequestCommandTests : BaseTest
     private const string OwnerFirstName = "Lucky";
     
     private readonly Mock<INotificationQueue> _notifications = new();
-    private readonly Mock<IIdentityService> _identityService = new();
 
     private ApproveReleaseRequestCommand.Handler CreateHandler()
     {
         return new ApproveReleaseRequestCommand.Handler(
             UnitOfWork,
-            _identityService.Object,
             _notifications.Object,
             Mock.Of<ILogger<ApproveReleaseRequestCommand.Handler>>());
     }
@@ -48,37 +45,21 @@ public sealed class ApproveReleaseRequestCommandTests : BaseTest
         string email = OwnerEmail, 
         string firstName = OwnerFirstName)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                OwnerPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                1,
-                OwnerPublicId,
-                firstName,
-                null,
-                "Starboy",
-                email,
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                true,
-                true,
-                true,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            UserId = 1,
+            PublicId = OwnerPublicId,
+            FirstName = firstName,
+            LastName = "Starboy",
+            Email = email,
+            PhoneNumber = "08050000000",
+        });
+        Context.SaveChanges();
     }
 
     private void SetupOwnerNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                OwnerPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        Assert.Empty(Context.UserDetails);
     }
 
     private async Task<(

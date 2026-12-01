@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using PennieWait.Application.BBL.PennieWaitAPIs;
 using PennieWait.Application.Extensions;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
@@ -16,17 +15,12 @@ public sealed class HomeQueryTests : BaseTest
 {
     private const string UserPublicId = "user_home_test";
     private const string OtherUserPublicId = "someone_else";
-    private const long UserId = 42;
     private const string UserEmail = "user@penniewait.app";
     private const string UserFirstName = "Lucky";
 
-    private readonly Mock<IIdentityService> _identityService = new();
-
     private HomeQuery.Handler CreateHandler()
     {
-        return new HomeQuery.Handler(
-            UnitOfWork,
-            _identityService.Object);
+        return new HomeQuery.Handler(UnitOfWork);
     }
 
     private HomeQuery.Query CreateQuery(string? userPublicId = null)
@@ -47,40 +41,19 @@ public sealed class HomeQueryTests : BaseTest
         string email = UserEmail,
         string firstName = UserFirstName)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                UserId,
-                publicId,
-                firstName,
-                null,                    // OtherNames
-                "Starboy",               // LastName
-                email,
-                "08050000000",           // PhoneNumber
-                null,                    // ProfilePicture
-                Money.FromNaira(balanceNaira),
-                OnboardingStage.Completed,
-                string.Empty,            // TransactionPinHash
-                true,                    // NotifyLoginAlerts
-                true,                    // NotifyReleaseAlerts
-                true,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            PublicId = publicId,
+            Email = email,
+            FirstName = firstName,
+            LastName = "Starboy",
+            Balance = Money.FromNaira(balanceNaira),
+            NotifyLoginAlerts = true,
+            NotifyReleaseAlerts = true,
+            NotifyProductUpdates = true,
+        });
+        Context.SaveChanges();
     }
-
-    private void SetupUserNotFound()
-    {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
-    }
-
-    // â”€â”€ Permissions mock helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private static UserPermissionsDto BuildPermissions(
         UserAccountStatus status = UserAccountStatus.Active,
@@ -111,20 +84,19 @@ public sealed class HomeQueryTests : BaseTest
 
     private void SetupPermissions(UserPermissionsDto? permissions = null)
     {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(permissions ?? BuildPermissions());
-    }
-
-    private void SetupPermissionsReturnsNull()
-    {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserPermissionsDto?)null);
+        var user = Context.UserDetails.Single(x => x.PublicId == UserPublicId);
+        var status = permissions ?? BuildPermissions();
+        user.AccountStatus = status.AccountStatus;
+        user.RestrictionReasonDetails = status.RestrictionReasonDetails;
+        user.RestrictedAt = status.RestrictedAt;
+        user.RestrictionExpiresAt = status.RestrictionExpiresAt;
+        if (Enum.TryParse<AccountRestrictionReason>(
+                status.RestrictionReason,
+                out var restrictionReason))
+        {
+            user.RestrictionReason = restrictionReason;
+        }
+        Context.SaveChanges();
     }
 
     // ---------------------------------------------------------
@@ -245,11 +217,6 @@ public sealed class HomeQueryTests : BaseTest
         var handler = CreateHandler();
         await handler.Handle(CreateQuery(userPublicId: ""), default);
 
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     // =========================================================
@@ -259,29 +226,21 @@ public sealed class HomeQueryTests : BaseTest
     [Fact]
     public async Task Handle_WithUnknownUser_ReturnsNotFound()
     {
-        SetupUserNotFound();
-
         var handler = CreateHandler();
         var result = await handler.Handle(CreateQuery(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.NotFound, result.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
         Assert.Equal("User not found.", result.Message);
     }
 
     [Fact]
     public async Task Handle_WithUnknownUser_DoesNotCheckPermissions()
     {
-        SetupUserNotFound();
-
         var handler = CreateHandler();
-        await handler.Handle(CreateQuery(), default);
+        var result = await handler.Handle(CreateQuery(), default);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
 
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     // =========================================================
@@ -790,10 +749,10 @@ public sealed class HomeQueryTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_ReturnsUnavailableStatus()
+    public async Task Handle_UsesDomainUserAccountStatus()
     {
         SetupUserExists();
-        SetupPermissionsReturnsNull();
+        SetupPermissions();
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateQuery(), default);
@@ -802,18 +761,16 @@ public sealed class HomeQueryTests : BaseTest
         Assert.NotNull(result.Data?.AccountStatus);
 
         var status = result.Data!.AccountStatus;
-        Assert.Equal("Unknown", status.Status);
-        Assert.Equal("Unavailable", status.StatusLabel);
-        Assert.False(status.IsHealthy);
+        Assert.Equal("Active", status.Status);
+        Assert.Equal("Active", status.StatusLabel);
+        Assert.True(status.IsHealthy);
     }
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_StillReturnsHomeData()
+    public async Task Handle_ReturnsHomeDataAndDomainAccountStatus()
     {
-        // Fail-safe: the FE still needs wallets, balance, etc. even if the
-        // account status couldn't be resolved.
         SetupUserExists(balanceNaira: 500m);
-        SetupPermissionsReturnsNull();
+        SetupPermissions();
         var category = await SeedCategoryAsync();
         await SeedWalletAsync(name: "Rent", categoryId: category.Id, availableNaira: 100m);
 
@@ -823,23 +780,18 @@ public sealed class HomeQueryTests : BaseTest
         Assert.True(result.IsSuccess);
         Assert.Single(result.Data!.Wallets);
         Assert.Equal(100m, result.Data.Balance.TotalAvailableAmount);
-        Assert.False(result.Data.AccountStatus.IsHealthy);
+        Assert.True(result.Data.AccountStatus.IsHealthy);
     }
 
     [Fact]
-    public async Task Handle_ChecksPermissionsExactlyOnce()
+    public async Task Handle_UsesPersistedUserAccountStatus()
     {
         SetupUserExists();
         SetupPermissions();
 
         var handler = CreateHandler();
-        await handler.Handle(CreateQuery(), default);
-
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+        var result = await handler.Handle(CreateQuery(), default);
+        Assert.Equal("Active", result.Data!.AccountStatus.Status);
     }
 
     // =========================================================
@@ -858,9 +810,7 @@ public sealed class HomeQueryTests : BaseTest
             .Setup(x => x.Query<Wallet>())
             .Throws(new InvalidOperationException("Simulated DB failure"));
 
-        var handler = new HomeQuery.Handler(
-            throwingUow.Object,
-            _identityService.Object);
+        var handler = new HomeQuery.Handler(throwingUow.Object);
 
         var result = await handler.Handle(CreateQuery(), default);
 

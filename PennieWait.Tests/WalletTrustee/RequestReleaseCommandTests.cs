@@ -23,7 +23,6 @@ public sealed class RequestReleaseCommandTests : BaseTest
     private const string OwnerFirstName = "Lucky";
     private const string FrontendBaseUrl = "https://penniewait.com";
 
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<INotificationQueue> _notifications = new();
     private readonly Mock<IPinChallenge> _pinChallenge = new();
     private readonly Mock<IOptions<TrusteeOptions>> _optionsMock = new();
@@ -51,7 +50,6 @@ public sealed class RequestReleaseCommandTests : BaseTest
     private RequestReleaseCommand.Handler CreateHandler()
     {
         return new RequestReleaseCommand.Handler(
-            _identityService.Object,
             UnitOfWork,
             _notifications.Object,
             _pinChallenge.Object,

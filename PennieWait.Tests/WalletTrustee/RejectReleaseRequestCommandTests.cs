@@ -5,7 +5,6 @@
  using Microsoft.Extensions.Logging;
  using Moq;
  using PennieWait.Application.BBL.Commands.AccountWalletTrustee;
- using PennieWait.Application.Interfaces.Identity;
  using PennieWait.Application.Interfaces.Notification;
  using PennieWait.Domain.Entities;
  using PennieWait.Domain.Enums;
@@ -21,14 +20,12 @@
      private const string OwnerFirstName = "Lucky";
      private const string Token = "valid-token-12345678901234567890";
 
-     private readonly Mock<IIdentityService> _identityService = new();
      private readonly Mock<INotificationQueue> _notifications = new();
 
      private RejectReleaseRequestCommand.Handler CreateHandler()
      {
          return new RejectReleaseRequestCommand.Handler(
              UnitOfWork,
-             _identityService.Object,
              _notifications.Object,
              Mock.Of<ILogger<RejectReleaseRequestCommand.Handler>>());
      }
@@ -46,6 +43,14 @@
          ReleaseRequestStatus status = ReleaseRequestStatus.Pending,
          DateTimeOffset? expiresAt = null)
      {
+         await UnitOfWork.AddAsync(new User
+         {
+             PublicId = OwnerPublicId,
+             Email = OwnerEmail,
+             FirstName = OwnerFirstName,
+         });
+         await UnitOfWork.SaveChangesAsync();
+
          var cat = new WalletCategory { Name = "Test", Icon = "Test", WalletType = WalletType.Trustee };
          await UnitOfWork.AddAsync(cat);
          await UnitOfWork.SaveChangesAsync();
@@ -77,16 +82,6 @@
          await UnitOfWork.AddAsync(request);
          await UnitOfWork.SaveChangesAsync();
          return request;
-     }
-
-     private void SetupOwner(string email = OwnerEmail)
-     {
-         _identityService
-             .Setup(x => x.GetByIdentifierAsync(OwnerPublicId, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(new UserIdentityDto(
-                 1, OwnerPublicId, OwnerFirstName, null, "Starboy", 
-                 email, "080", null, Money.FromNaira(0), OnboardingStage.Completed, "", 
-                 true, true, true, false, "", DateTimeOffset.UtcNow));
      }
 
      [Fact]
@@ -129,7 +124,6 @@
      public async Task Handle_WhenValid_RejectsAndRestoresFunds()
      {
          var request = await SeedRequestAsync();
-         SetupOwner();
 
          var handler = CreateHandler();
          var result = await handler.Handle(CreateCommand("Not comfortable"), default);

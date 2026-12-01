@@ -3,7 +3,6 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Queries.AccountWallet;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Service;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
@@ -23,12 +22,6 @@ public sealed class WalletQueryOwnershipTests : BaseTest
     public async Task WalletDetailQueries_DoNotExposeAnotherUsersWallet()
     {
         var wallet = await SeedWalletAsync();
-        var identity = new Mock<IIdentityService>();
-        identity
-            .Setup(x => x.GetByIdentifierAsync(
-                OtherUserId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateIdentity(OtherUserId));
         var walletRules = Mock.Of<IWalletRuleService>();
 
         var activities = await new GetWalletActivities.Handler(UnitOfWork).Handle(
@@ -79,7 +72,6 @@ public sealed class WalletQueryOwnershipTests : BaseTest
             CancellationToken.None);
         var details = await new WalletDetails.Handler(
             UnitOfWork,
-            identity.Object,
             Mock.Of<MediatR.IMediator>()).Handle(
             new WalletDetails.Query
             {
@@ -95,23 +87,12 @@ public sealed class WalletQueryOwnershipTests : BaseTest
         AssertNotFound(renewalEvents.StatusCode, renewalEvents.IsSuccess);
         AssertNotFound(renewalPolicy.StatusCode, renewalPolicy.IsSuccess);
         AssertNotFound(details.StatusCode, details.IsSuccess);
-        identity.Verify(
-            x => x.GetByIdentifierAsync(
-                OtherUserId,
-                It.IsAny<CancellationToken>()),
-            Times.Once);
     }
 
     [Fact]
     public async Task WalletAnalyticsAndReleaseQueries_ReturnNoOtherUsersData()
     {
         await SeedWalletAsync();
-        var identity = new Mock<IIdentityService>();
-        identity
-            .Setup(x => x.GetByIdentifierAsync(
-                OtherUserId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateIdentity(OtherUserId));
 
         var analytics = await new GetWalletAnalytics.Handler(UnitOfWork).Handle(
             new GetWalletAnalytics.Query
@@ -122,7 +103,6 @@ public sealed class WalletQueryOwnershipTests : BaseTest
             CancellationToken.None);
         var releases = await new ReleaseQuery.Handler(
             UnitOfWork,
-            identity.Object,
             Mock.Of<IWalletRuleService>()).Handle(
             new ReleaseQuery.Query { UserPublicId = OtherUserId },
             CancellationToken.None);
@@ -203,16 +183,8 @@ public sealed class WalletQueryOwnershipTests : BaseTest
                 HttpStatusCode.OK,
                 "Schedule preview",
                 schedule));
-        var identity = new Mock<IIdentityService>();
-        identity
-            .Setup(x => x.GetByIdentifierAsync(
-                OwnerId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateIdentity(OwnerId));
-
         var result = await new WalletDetails.Handler(
             UnitOfWork,
-            identity.Object,
             mediator.Object).Handle(
             new WalletDetails.Query
             {
@@ -312,26 +284,6 @@ public sealed class WalletQueryOwnershipTests : BaseTest
         });
         await UnitOfWork.SaveChangesAsync();
     }
-
-    private static UserIdentityDto CreateIdentity(string publicId) =>
-        new(
-            99,
-            publicId,
-            "Other",
-            null,
-            "User",
-            "other@example.com",
-            "08050000001",
-            null,
-            Money.FromNaira(0m),
-            OnboardingStage.Completed,
-            string.Empty,
-            false,
-            false,
-            false,
-            false,
-            string.Empty,
-            DateTimeOffset.UtcNow);
 
     private static void AssertNotFound(HttpStatusCode statusCode, bool isSuccess)
     {

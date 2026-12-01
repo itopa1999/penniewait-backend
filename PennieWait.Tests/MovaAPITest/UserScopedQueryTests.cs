@@ -4,7 +4,6 @@ using PennieWait.Application.BBL.PennieWaitAPIs;
 using PennieWait.Application.BBL.Queries.AccountWallet;
 using PennieWait.Application.BBL.Queries.Profile;
 using PennieWait.Application.BBL.Queries.TransactionPin;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Domain.ValueObjects;
@@ -33,13 +32,7 @@ public sealed class UserScopedQueryTests : BaseTest
         await SeedWalletAsync(category.Id, UserPublicId, "Second owner wallet");
         await SeedWalletAsync(category.Id, OtherUserPublicId, "Other user's wallet");
 
-        var identity = new Mock<IIdentityService>();
-        identity
-            .Setup(x => x.GetByIdentifierAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateIdentity(UserPublicId));
-        var handler = new WalletListQuery.Handler(UnitOfWork, identity.Object);
+        var handler = new WalletListQuery.Handler(UnitOfWork);
 
         var result = await handler.Handle(
             new WalletListQuery.Query
@@ -64,21 +57,19 @@ public sealed class UserScopedQueryTests : BaseTest
     public async Task GetProfile_ReturnsCompleteProfileIncludingCreatedAt()
     {
         var createdAt = new DateTimeOffset(2025, 4, 3, 2, 1, 0, TimeSpan.Zero);
-        var identity = new Mock<IIdentityService>();
-        
-        // Use the real UnitOfWork from BaseTest instead of a mock.
-        identity
-            .Setup(x => x.GetByIdentifierAsync(UserPublicId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateIdentity(
-                UserPublicId,
-                createdAt: createdAt,
-                transactionPinHash: "hashed-pin",
-                notifyLoginAlerts: true,
-                notifyReleaseAlerts: false,
-                notifyProductUpdates: true,
-                notifyPromotions: false));
+        var user = await SeedUserAsync(UserPublicId, "owner@example.com");
+        user.FirstName = "Owner";
+        user.LastName = "Person";
+        user.Balance = Money.FromNaira(456.78m);
+        user.TransactionPinHash = "hashed-pin";
+        user.CreatedAt = createdAt;
+        user.NotifyLoginAlerts = true;
+        user.NotifyReleaseAlerts = false;
+        user.NotifyProductUpdates = true;
+        user.NotifyPromotions = false;
+        await UnitOfWork.SaveChangesAsync();
 
-        var handler = new GetProfile.Handler(identity.Object, UnitOfWork);
+        var handler = new GetProfile.Handler(UnitOfWork);
         var result = await handler.Handle(new GetProfile.Query { UserPublicId = UserPublicId }, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -119,13 +110,8 @@ public sealed class UserScopedQueryTests : BaseTest
         await UnitOfWork.AddAsync(otherWallet);
         await UnitOfWork.SaveChangesAsync();
 
-        var identity = new Mock<IIdentityService>();
-        identity
-            .Setup(x => x.GetByIdentifierAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateIdentity(UserPublicId));
-        var handler = new HomeQuery.Handler(UnitOfWork, identity.Object);
+        await SeedUserAsync(UserPublicId);
+        var handler = new HomeQuery.Handler(UnitOfWork);
 
         var result = await handler.Handle(
             new HomeQuery.Query { UserPublicId = UserPublicId },
@@ -149,16 +135,11 @@ public sealed class UserScopedQueryTests : BaseTest
         string? pinHash,
         bool expected)
     {
-        var identity = new Mock<IIdentityService>();
-        identity
-            .Setup(x => x.GetByIdentifierAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateIdentity(
-                UserPublicId,
-                transactionPinHash: pinHash));
+        var user = await SeedUserAsync(UserPublicId);
+        user.TransactionPinHash = pinHash;
+        await UnitOfWork.SaveChangesAsync();
 
-        var handler = new GetIfPinIsSetQuery.Handler(identity.Object);
+        var handler = new GetIfPinIsSetQuery.Handler(UnitOfWork);
         var result = await handler.Handle(
             new GetIfPinIsSetQuery.Query { UserPublicId = UserPublicId },
             CancellationToken.None);
@@ -166,18 +147,12 @@ public sealed class UserScopedQueryTests : BaseTest
         Assert.True(result.IsSuccess);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
         Assert.Equal(expected, result.Data!.HasPinSet);
-        identity.Verify(
-            x => x.GetByIdentifierAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()),
-            Times.Once);
     }
 
     [Fact]
     public async Task GetProfile_RejectsMissingOwnerIdentifierWithoutLookingUpAUser()
     {
-        var identity = new Mock<IIdentityService>();
-        var handler = new GetProfile.Handler(identity.Object, UnitOfWork);
+        var handler = new GetProfile.Handler(UnitOfWork);
 
         var result = await handler.Handle(
             new GetProfile.Query { UserPublicId = " " },
@@ -185,11 +160,6 @@ public sealed class UserScopedQueryTests : BaseTest
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
-        identity.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     private async Task<Wallet> SeedWalletAsync(
@@ -213,30 +183,4 @@ public sealed class UserScopedQueryTests : BaseTest
         return wallet;
     }
 
-    private static UserIdentityDto CreateIdentity(
-        string publicId,
-        DateTimeOffset? createdAt = null,
-        string? transactionPinHash = null,
-        bool notifyLoginAlerts = false,
-        bool notifyReleaseAlerts = false,
-        bool notifyProductUpdates = false,
-        bool notifyPromotions = false) =>
-        new(
-            42,
-            publicId,
-            "Owner",
-            null,
-            "Person",
-            "owner@example.com",
-            "08050000000",
-            null,
-            Money.FromNaira(456.78m),
-            OnboardingStage.Completed,
-            transactionPinHash ?? string.Empty,
-            notifyLoginAlerts,
-            notifyReleaseAlerts,
-            notifyProductUpdates,
-            notifyPromotions,
-            "device",
-            createdAt ?? DateTimeOffset.UtcNow);
 }

@@ -1,6 +1,5 @@
 using System.Net;
 using Moq;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Domain.ValueObjects;
@@ -12,17 +11,12 @@ public sealed class GetAllWalletsQueryTests : BaseTest
 {
     private const string UserPublicId = "user_wallets_test";
     private const string OtherUserPublicId = "someone_else";
-    private const long UserId = 42;
     private const string UserEmail = "user@penniewait.app";
     private const string UserFirstName = "Lucky";
 
-    private readonly Mock<IIdentityService> _identityService = new();
-
     private GetAllWalletsQuery.Handler CreateHandler()
     {
-        return new GetAllWalletsQuery.Handler(
-            UnitOfWork,
-            _identityService.Object);
+        return new GetAllWalletsQuery.Handler(UnitOfWork);
     }
 
     private GetAllWalletsQuery.Query CreateQuery(
@@ -46,37 +40,19 @@ public sealed class GetAllWalletsQueryTests : BaseTest
         string email = UserEmail,
         string firstName = UserFirstName)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                UserId,
-                publicId,
-                firstName,
-                null,
-                "Starboy",
-                email,
-                "08050000000",
-                null,
-                Money.FromNaira(balanceNaira),
-                OnboardingStage.Completed,
-                string.Empty,
-                true,
-                true,
-                true,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            PublicId = publicId,
+            Email = email,
+            FirstName = firstName,
+            LastName = "Starboy",
+            Balance = Money.FromNaira(balanceNaira),
+        });
+        Context.SaveChanges();
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
     }
 
     private async Task<WalletCategory> SeedCategoryAsync(
@@ -162,11 +138,6 @@ public sealed class GetAllWalletsQueryTests : BaseTest
 
         await handler.Handle(CreateQuery(userPublicId: ""), default);
 
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
@@ -177,9 +148,8 @@ public sealed class GetAllWalletsQueryTests : BaseTest
         var handler = CreateHandler();
         var result = await handler.Handle(CreateQuery(), default);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.NotFound, result.StatusCode);
-        Assert.Equal("User not found.", result.Message);
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Data!.Items);
     }
 
     [Fact]

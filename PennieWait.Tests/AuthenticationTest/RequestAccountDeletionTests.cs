@@ -4,9 +4,9 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.Authentication;
 using PennieWait.Application.BBL.Queries.Profile;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Application.Interfaces.Security;
+using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Domain.ValueObjects;
 using PennieWait.Shared.Common;
@@ -21,24 +21,39 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
     private const string UserFirstName = "Lucky";
 
     private readonly Mock<INotificationQueue> _notifications = new();
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<IRefreshTokenService> _refreshTokenService = new();
     private readonly Mock<IMediator> _mediator = new();
+    private decimal _mainBalanceNaira;
+    private bool _seedUser = true;
+    private string _userFirstName = UserFirstName;
+    private string _userEmail = UserEmail;
 
     public RequestAccountDeletionTests()
     {
         SetupPinChallengeValid();
-        SetupUserFound();
         SetupEligible();
-        SetupCloseSuccess();
         SetupRevokeSuccess();
     }
 
     private RequestAccountDeletion.Handler CreateHandler()
     {
+        if (_seedUser &&
+            !Context.UserDetails.Any(x => x.PublicId == UserPublicId))
+        {
+            Context.UserDetails.Add(new User
+            {
+                PublicId = UserPublicId,
+                Email = _userEmail,
+                FirstName = _userFirstName,
+                Balance = Money.FromNaira(_mainBalanceNaira),
+            });
+            Context.SaveChanges();
+            UnitOfWork.ResetCounts();
+        }
+
         return new RequestAccountDeletion.Handler(
             _mediator.Object,
-            _identityService.Object,
+            UnitOfWork,
             PinChallenge.Object,
             _refreshTokenService.Object,
             _notifications.Object,
@@ -83,51 +98,15 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         string firstName = UserFirstName,
         string email = UserEmail)
     {
-        var dto = BuildUserIdentityDto(
-            firstName: firstName,
-            email: email,
-            mainBalanceNaira: mainBalanceNaira);
-
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(dto);
+        _mainBalanceNaira = mainBalanceNaira;
+        _userFirstName = firstName;
+        _userEmail = email;
+        _seedUser = true;
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
-    }
-
-    private static UserIdentityDto BuildUserIdentityDto(
-        string firstName,
-        string email,
-        decimal mainBalanceNaira,
-        long id = 1)
-    {
-        return new UserIdentityDto(
-            id,
-            UserPublicId,
-            firstName,
-            null,
-            "User",
-            email,
-            "08000000000",
-            null,
-            Money.FromNaira(mainBalanceNaira),
-            OnboardingStage.Completed,
-            string.Empty,
-            true,
-            true,
-            true,
-            false,
-            string.Empty,
-            DateTimeOffset.UtcNow);
+        _seedUser = false;
     }
 
     private void SetupEligible(bool canDelete = true)
@@ -160,30 +139,6 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
                 new BaseResult<GetRequestForAccountDeletion.GetRequestForAccountDeletionDto>(
                     status,
                     message));
-    }
-
-    private void SetupCloseSuccess(bool result = true)
-    {
-        _identityService
-            .Setup(x => x.CloseAccountAsync(
-                It.IsAny<string>(),
-                It.IsAny<AccountRestrictionReason>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(result);
-    }
-
-    private void SetupCloseThrows(Exception exception)
-    {
-        _identityService
-            .Setup(x => x.CloseAccountAsync(
-                It.IsAny<string>(),
-                It.IsAny<AccountRestrictionReason>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ThrowsAsync(exception);
     }
 
     private void SetupRevokeSuccess(int revokedCount = 3)
@@ -229,14 +184,10 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
-        _identityService.Verify(
-            x => x.CloseAccountAsync(
-                UserPublicId,
-                AccountRestrictionReason.UserRequestedDeactivation,
-                It.Is<string>(d => d.Contains("User requested account deletion")),
-                "self-service",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+        var user = Context.UserDetails.Single(x => x.PublicId == UserPublicId);
+        Assert.Equal(UserAccountStatus.Closed, user.AccountStatus);
+        Assert.True(user.IsDeleted);
+        Assert.Equal(AccountRestrictionReason.UserRequestedDeactivation, user.RestrictionReason);
     }
 
     [Fact]
@@ -295,14 +246,9 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(reason: "privacy"), default);
 
-        _identityService.Verify(
-            x => x.CloseAccountAsync(
-                UserPublicId,
-                It.IsAny<AccountRestrictionReason>(),
-                It.Is<string>(d => d.Contains("privacy")),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+        Assert.Contains(
+            "privacy",
+            Context.UserDetails.Single(x => x.PublicId == UserPublicId).RestrictionReasonDetails);
     }
 
     [Fact]
@@ -311,14 +257,9 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(reason: null), default);
 
-        _identityService.Verify(
-            x => x.CloseAccountAsync(
-                UserPublicId,
-                It.IsAny<AccountRestrictionReason>(),
-                "User requested account deletion.",
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+        Assert.Equal(
+            "User requested account deletion.",
+            Context.UserDetails.Single(x => x.PublicId == UserPublicId).RestrictionReasonDetails);
     }
 
     // ─────────────────────────────────────────────────────
@@ -358,14 +299,9 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(userPublicId: ""), default);
 
-        _identityService.Verify(
-            x => x.CloseAccountAsync(
-                It.IsAny<string>(),
-                It.IsAny<AccountRestrictionReason>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.Equal(
+            UserAccountStatus.Active,
+            Context.UserDetails.Single(x => x.PublicId == UserPublicId).AccountStatus);
     }
 
     // ─────────────────────────────────────────────────────
@@ -392,9 +328,9 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
+        _mediator.Verify(
+            x => x.Send(
+                It.IsAny<GetRequestForAccountDeletion.Query>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -406,14 +342,9 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
-        _identityService.Verify(
-            x => x.CloseAccountAsync(
-                It.IsAny<string>(),
-                It.IsAny<AccountRestrictionReason>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.Equal(
+            UserAccountStatus.Active,
+            Context.UserDetails.Single(x => x.PublicId == UserPublicId).AccountStatus);
     }
 
     // ─────────────────────────────────────────────────────
@@ -429,7 +360,7 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.NotFound, result.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
         Assert.Equal("User not found.", result.Message);
     }
 
@@ -496,14 +427,9 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
-        _identityService.Verify(
-            x => x.CloseAccountAsync(
-                It.IsAny<string>(),
-                It.IsAny<AccountRestrictionReason>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.Equal(
+            UserAccountStatus.Active,
+            Context.UserDetails.Single(x => x.PublicId == UserPublicId).AccountStatus);
     }
 
     // ─────────────────────────────────────────────────────
@@ -543,75 +469,9 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
-        _identityService.Verify(
-            x => x.CloseAccountAsync(
-                It.IsAny<string>(),
-                It.IsAny<AccountRestrictionReason>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    // ─────────────────────────────────────────────────────
-    // 7. Close account
-    // ─────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Handle_WhenCloseReturnsFalse_ReturnsInternalServerError()
-    {
-        SetupCloseSuccess(result: false);
-        var handler = CreateHandler();
-
-        var result = await handler.Handle(CreateCommand(), default);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.InternalServerError, result.StatusCode);
         Assert.Equal(
-            "Failed to submit your account deletion request. Please try again.",
-            result.Message);
-    }
-
-    [Fact]
-    public async Task Handle_WhenCloseReturnsFalse_DoesNotRevokeTokens()
-    {
-        SetupCloseSuccess(result: false);
-        var handler = CreateHandler();
-        await handler.Handle(CreateCommand(), default);
-
-        _refreshTokenService.Verify(
-            x => x.RevokeAllForUserAsync(
-                It.IsAny<string>(),
-                It.IsAny<string?>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_WhenCloseThrows_PropagatesException()
-    {
-        SetupCloseThrows(new InvalidOperationException("DB down"));
-        var handler = CreateHandler();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => handler.Handle(CreateCommand(), default));
-    }
-
-    [Fact]
-    public async Task Handle_WhenCloseThrows_DoesNotRevokeTokens()
-    {
-        SetupCloseThrows(new InvalidOperationException("DB down"));
-        var handler = CreateHandler();
-
-        try { await handler.Handle(CreateCommand(), default); }
-        catch (InvalidOperationException) { /* swallow — assertion is on the mock */ }
-
-        _refreshTokenService.Verify(
-            x => x.RevokeAllForUserAsync(
-                It.IsAny<string>(),
-                It.IsAny<string?>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+            UserAccountStatus.Active,
+            Context.UserDetails.Single(x => x.PublicId == UserPublicId).AccountStatus);
     }
 
     // ─────────────────────────────────────────────────────
@@ -654,26 +514,22 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
     // ─────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Handle_OrderIsCloseThenRevokeThenNotify()
+    public async Task Handle_ClosesAccountBeforeRevokingTokensAndNotifying()
     {
         var calls = new List<string>();
-
-        _identityService
-            .Setup(x => x.CloseAccountAsync(
-                It.IsAny<string>(),
-                It.IsAny<AccountRestrictionReason>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Callback(() => calls.Add("close"))
-            .ReturnsAsync(true);
 
         _refreshTokenService
             .Setup(x => x.RevokeAllForUserAsync(
                 It.IsAny<string>(),
                 It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback(() => calls.Add("revoke"))
+            .Callback(() =>
+            {
+                Assert.Equal(
+                    UserAccountStatus.Closed,
+                    Context.UserDetails.Single(x => x.PublicId == UserPublicId).AccountStatus);
+                calls.Add("revoke");
+            })
             .ReturnsAsync(1);
 
         _notifications
@@ -698,6 +554,6 @@ public sealed class RequestAccountDeletionTests : BaseTestWithPinChallenge
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
-        Assert.Equal(new[] { "close", "revoke", "inapp", "email" }, calls);
+        Assert.Equal(new[] { "revoke", "inapp", "email" }, calls);
     }
 }

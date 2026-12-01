@@ -6,6 +6,7 @@
  using PennieWait.Application.Interfaces.Identity;
  using PennieWait.Application.Interfaces.Notification;
  using PennieWait.Application.Interfaces.Security;
+ using PennieWait.Application.Interfaces.Service;
  using PennieWait.Domain.Entities;
  using PennieWait.Domain.Enums;
  using PennieWait.Domain.ValueObjects;
@@ -24,22 +25,46 @@
      private readonly Mock<IIdentityService> _identityService = new();
      private readonly Mock<INotificationQueue> _notifications = new();
      private readonly Mock<IPinChallenge> _pinChallenge = new();
+     private readonly Mock<IFeatureFlagService> _featureFlags = new();
+     private decimal _mainBalance = 100_000m;
+     private UserAccountStatus _accountStatus = UserAccountStatus.Active;
+     private bool _seedUser = true;
 
      public CreateTrusteeWalletCommandTests()
      {
          SetupPermissions();
          SetupPinChallenge();
          SetupUserBalance();
+         _featureFlags
+             .Setup(x => x.IsEnabledAsync(It.IsAny<FeatureFlagName>(), It.IsAny<CancellationToken>()))
+             .ReturnsAsync(true);
      }
 
      private CreateTrusteeWalletCommand.Handler CreateHandler()
      {
+         if (_seedUser &&
+             !Context.UserDetails.Any(x => x.PublicId == UserPublicId))
+         {
+             Context.UserDetails.Add(new User
+             {
+                 PublicId = UserPublicId,
+                 Email = UserEmail,
+                 FirstName = UserFirstName,
+                 LastName = "Starboy",
+                 Balance = Money.FromNaira(_mainBalance),
+                 AccountStatus = _accountStatus,
+             });
+             Context.SaveChanges();
+             UnitOfWork.ResetCounts();
+         }
+
          return new CreateTrusteeWalletCommand.Handler(
              _identityService.Object,
              UnitOfWork,
              Mock.Of<ILogger<CreateTrusteeWalletCommand.Handler>>(),
              _notifications.Object,
-             _pinChallenge.Object);
+             _pinChallenge.Object,
+             _featureFlags.Object);
      }
 
      private CreateTrusteeWalletCommand.Command CreateCommand(
@@ -69,26 +94,14 @@
 
      private void SetupPermissions(bool canCreateWallets = true)
      {
-         _identityService
-             .Setup(x => x.GetPermissionsAsync(UserPublicId, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(new UserPermissionsDto(
-                 UserPublicId,
-                 UserAccountStatus.Active,
-                 "Active",
-                 "Good standing",
-                 true,
-                 canCreateWallets,
-                 true,
-                 true,
-                 true,
-                 null, null, null, null));
+         _accountStatus = canCreateWallets
+             ? UserAccountStatus.Active
+             : UserAccountStatus.Restricted;
      }
 
      private void SetupPermissionsNull()
      {
-         _identityService
-             .Setup(x => x.GetPermissionsAsync(UserPublicId, It.IsAny<CancellationToken>()))
-             .ReturnsAsync((UserPermissionsDto?)null);
+         _seedUser = false;
      }
 
      private void SetupPinChallenge(bool isValid = true)
@@ -105,35 +118,13 @@
          decimal balance = 100_000m,
          bool debitSucceeds = true)
      {
+         _mainBalance = balance;
          _identityService
              .Setup(x => x.DebitBalanceAsync(
-                 UserPublicId,
+                 It.IsAny<User>(),
                  It.IsAny<decimal>(),
                  It.IsAny<CancellationToken>()))
              .ReturnsAsync(debitSucceeds);
-
-         _identityService
-             .Setup(x => x.GetByIdentifierAsync(
-                 UserPublicId,
-                 It.IsAny<CancellationToken>()))
-             .ReturnsAsync(new UserIdentityDto(
-                 1,
-                 UserPublicId,
-                 UserFirstName,
-                 null,
-                 "Starboy",
-                 UserEmail,
-                 "08050000000",
-                 null,
-                 Money.FromNaira(balance),
-                 OnboardingStage.Completed,
-                 string.Empty,
-                 true,
-                 true,
-                 true,
-                 false,
-                 string.Empty,
-                 DateTimeOffset.UtcNow));
      }
 
      // ---------------------------------------------------------
@@ -189,14 +180,15 @@
      // =========================================================
 
      [Fact]
-     public async Task Handle_WhenPermissionsUnavailable_ReturnsInternalServerError()
+     public async Task Handle_WhenUserIsMissing_ReturnsUnauthorized()
      {
          SetupPermissionsNull();
          var handler = CreateHandler();
          var result = await handler.Handle(CreateCommand(), default);
 
          Assert.False(result.IsSuccess);
-         Assert.Equal(HttpStatusCode.InternalServerError, result.StatusCode);
+         Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
+         Assert.Equal("User not found.", result.Message);
      }
 
      [Fact]

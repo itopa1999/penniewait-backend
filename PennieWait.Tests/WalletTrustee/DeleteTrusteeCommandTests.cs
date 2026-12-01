@@ -4,7 +4,6 @@
  using Moq;
  using PennieWait.Application.BBL.Commands.AccountWalletTrustee;
  using PennieWait.Application.Interfaces.Caching;
- using PennieWait.Application.Interfaces.Identity;
  using PennieWait.Application.Interfaces.Notification;
  using PennieWait.Application.Interfaces.Security;
  using PennieWait.Domain.Entities;
@@ -20,7 +19,6 @@
      private const string UserPublicId = "owner_123";
      private const string UserFirstName = "Lucky";
     
-     private readonly Mock<IIdentityService> _identityService = new();
      private readonly Mock<INotificationQueue> _notifications = new();
      private readonly Mock<IPinChallenge> _pinChallenge = new();
 
@@ -35,7 +33,6 @@
      {
          return new DeleteTrusteeCommand.Handler(
              UnitOfWork,
-             _identityService.Object,
              _notifications.Object,
              _pinChallenge.Object,
              Mock.Of<ILogger<DeleteTrusteeCommand.Handler>>(),
