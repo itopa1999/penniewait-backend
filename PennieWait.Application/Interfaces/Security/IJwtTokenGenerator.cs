@@ -1,0 +1,18 @@
+
+namespace PennieWait.Application.Interfaces.Security
+{
+    public interface IJwtTokenGenerator
+    {
+        string GenerateToken(
+            long userId,
+            string userPublicId,
+            string firstName,
+            string otherNames,
+            string lastName,
+            string email,
+            string phoneNumber,
+            decimal balance,
+            string fullName,
+            IList<string> roles);
+    }
+}

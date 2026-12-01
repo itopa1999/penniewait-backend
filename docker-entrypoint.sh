@@ -6,11 +6,11 @@ if [ -z "${ConnectionStrings__Postgres:-}" ]; then
     exit 1
 fi
 
-echo "Applying pending MOVA database migrations..."
+echo "Applying pending PENNIEWAIT database migrations..."
 
 /app/migrate --connection "$ConnectionStrings__Postgres"
 
 echo "Database migrations completed successfully."
-echo "Starting MOVA API..."
+echo "Starting PENNIEWAIT API..."
 
-exec dotnet Mova.Api.dll
+exec dotnet PennieWait.Api.dll

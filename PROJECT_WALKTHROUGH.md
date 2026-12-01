@@ -1,8 +1,8 @@
-# Mova Project Walkthrough
+# PennieWait Project Walkthrough
 
-## 1. What Mova Is
+## 1. What PennieWait Is
 
-Mova is a scheduled-wallet platform. A user funds a main account, creates a wallet with a target amount, chooses how funds should be released over time, and selects whether each release goes to the wallet's available balance, the main MOVA balance, or a linked bank account.
+PennieWait is a scheduled-wallet platform. A user funds a main account, creates a wallet with a target amount, chooses how funds should be released over time, and selects whether each release goes to the wallet's available balance, the main PENNIEWAIT balance, or a linked bank account.
 
 The core idea is:
 
@@ -10,13 +10,13 @@ The core idea is:
 2. Deposits increase the user's main balance.
 3. The user creates a wallet and chooses a target amount and release rule.
 4. The target amount is funded from the user's main balance, with applicable upfront fees charged.
-5. Mova creates the first scheduled release only.
+5. PennieWait creates the first scheduled release only.
 6. Hangfire processes scheduled releases.
 7. Wallet-destination releases increase the wallet's available balance; main and bank destinations create payout records for the payout processor.
 8. After processing a release, the job creates the next release from the wallet rule.
 9. This continues until the wallet reaches its target.
 
-Mova is therefore both:
+PennieWait is therefore both:
 
 - A digital wallet system.
 - A scheduling engine for controlled fund releases.
@@ -26,12 +26,12 @@ Mova is therefore both:
 The solution is divided into six projects:
 
 ```text
-Mova.Api             HTTP endpoints, authentication pipeline, middleware, Swagger
-Mova.Application     Commands, queries, interfaces, request-level business flows
-Mova.Domain          Entities, enums, value objects, core business concepts
-Mova.Infrastructure  EF Core, PostgreSQL, identity, payments, notifications, Hangfire jobs
-Mova.Shared          Results, constants, exceptions, structured operation logging
-Mova.Tests            Automated tests
+PennieWait.Api             HTTP endpoints, authentication pipeline, middleware, Swagger
+PennieWait.Application     Commands, queries, interfaces, request-level business flows
+PennieWait.Domain          Entities, enums, value objects, core business concepts
+PennieWait.Infrastructure  EF Core, PostgreSQL, identity, payments, notifications, Hangfire jobs
+PennieWait.Shared          Results, constants, exceptions, structured operation logging
+PennieWait.Tests            Automated tests
 ```
 
 ### Dependency direction
@@ -55,7 +55,7 @@ The Domain project should remain independent of HTTP, databases, Hangfire, and p
 ```mermaid
 sequenceDiagram
     participant Client
-    participant API as Mova.Api
+    participant API as PennieWait.Api
     participant Command as Application Handler
     participant DB as PostgreSQL
     participant Job as Hangfire Job
@@ -80,7 +80,7 @@ sequenceDiagram
 
 ## 4. Project Layers
 
-### Mova.Api
+### PennieWait.Api
 
 This is the entry point. It is responsible for:
 
@@ -92,9 +92,9 @@ This is the entry point. It is responsible for:
 - Exposing Swagger.
 - Starting Hangfire's dashboard and recurring jobs.
 
-The application starts in [Program.cs](Mova.Api/Program.cs). Service registration and middleware configuration are in [Startup.cs](Mova.Api/Startup.cs).
+The application starts in [Program.cs](PennieWait.Api/Program.cs). Service registration and middleware configuration are in [Startup.cs](PennieWait.Api/Startup.cs).
 
-### Mova.Application
+### PennieWait.Application
 
 This layer contains request use cases:
 
@@ -105,7 +105,7 @@ This layer contains request use cases:
 
 MediatR dispatches commands and queries from controllers to their handlers.
 
-### Mova.Domain
+### PennieWait.Domain
 
 This layer contains the business vocabulary:
 
@@ -121,7 +121,7 @@ This layer contains the business vocabulary:
 
 The `Money` value object stores minor units and currency. For NGN, NGN 100.50 is stored as 10050 minor units. This avoids floating-point money errors.
 
-### Mova.Infrastructure
+### PennieWait.Infrastructure
 
 This layer implements external concerns:
 
@@ -135,7 +135,7 @@ This layer implements external concerns:
 - Hangfire background jobs.
 - Schedule and wallet-rule calculations.
 
-### Mova.Shared
+### PennieWait.Shared
 
 This layer contains shared application primitives:
 
@@ -250,7 +250,7 @@ Wallet locked:        NGN 30,000
 Wallet available:     NGN 0
 ```
 
-The debit, wallet, wallet rule, first release, creation transaction, ledger entry, and MOVA-fee transaction are saved within the unit-of-work transaction. If wallet creation fails, the balance debit is rolled back. Current validation requires a target of at least ₦2,000, a release amount of at least ₦100 not greater than the target, a valid category, and a supported destination. Bank destination additionally requires the customer's own active bank account and consent. Bank destinations include a per-release payout fee in the upfront charge; wallet and main destinations do not. Current `WalletFeeHelper` calculates a creation fee of `floor(target * 1.3%) + ₦5`. Bank payout fees are per release: ₦10 for a release up to ₦5,000, ₦25 up to ₦50,000, and ₦50 above that; a further ₦50 stamp duty is included for a release of at least ₦10,000. Wallet and Main destinations have no payout fee in this helper.
+The debit, wallet, wallet rule, first release, creation transaction, ledger entry, and PENNIEWAIT-fee transaction are saved within the unit-of-work transaction. If wallet creation fails, the balance debit is rolled back. Current validation requires a target of at least ₦2,000, a release amount of at least ₦100 not greater than the target, a valid category, and a supported destination. Bank destination additionally requires the customer's own active bank account and consent. Bank destinations include a per-release payout fee in the upfront charge; wallet and main destinations do not. Current `WalletFeeHelper` calculates a creation fee of `floor(target * 1.3%) + ₦5`. Bank payout fees are per release: ₦10 for a release up to ₦5,000, ₦25 up to ₦50,000, and ₦50 above that; a further ₦50 stamp duty is included for a release of at least ₦10,000. Wallet and Main destinations have no payout fee in this helper.
 
 ### Wallet behavior rules
 
@@ -325,7 +325,7 @@ The command performs this sequence:
 4. Use `ISchedulePreviewService` to validate the schedule and determine the release count.
 5. Calculate the creation fee and, for Bank destination, per-release payout fees.
 6. Begin a database transaction and debit target plus upfront fees from the main balance.
-7. Save the wallet, creation transaction and ledger entry, MOVA-fee transaction, and wallet rule with its computed end date.
+7. Save the wallet, creation transaction and ledger entry, PENNIEWAIT-fee transaction, and wallet rule with its computed end date.
 8. Call `IWalletRuleService.GetNextReleaseAsync()` and save only the first scheduled release.
 9. Commit the transaction.
 10. Return the wallet ID, first release date, notification status, and new main balance.
@@ -681,16 +681,16 @@ GET    /api/v1/bank-account/funding-method
 GET    /api/v1/bank-account/payment/callback     anonymous
 ```
 
-### MOVA dashboard, notifications, and feature flags (`/api/v1/mova`, authenticated)
+### PENNIEWAIT dashboard, notifications, and feature flags (`/api/v1/penniewait`, authenticated)
 
 ```text
-GET   /api/v1/mova/home
-GET   /api/v1/mova/get-notifications
-PATCH /api/v1/mova/{id}/read-notification
-PATCH /api/v1/mova/read-all-notifications
-GET   /api/v1/mova/feature-flags
-POST  /api/v1/mova/feature-flags/toggle
-POST  /api/v1/mova/admin/virtual-accounts
+GET   /api/v1/penniewait/home
+GET   /api/v1/penniewait/get-notifications
+PATCH /api/v1/penniewait/{id}/read-notification
+PATCH /api/v1/penniewait/read-all-notifications
+GET   /api/v1/penniewait/feature-flags
+POST  /api/v1/penniewait/feature-flags/toggle
+POST  /api/v1/penniewait/admin/virtual-accounts
 ```
 
 The controller has `[Authorize]`; the feature-flag toggle and admin-named virtual-account route do not declare a more specific role attribute in the controller.
@@ -722,17 +722,17 @@ Startup expects:
 From the repository root:
 
 ```powershell
-dotnet restore Mova.sln
-dotnet build Mova.sln
-dotnet run --project Mova.Api/Mova.Api.csproj
+dotnet restore PennieWait.sln
+dotnet build PennieWait.sln
+dotnet run --project PennieWait.Api/PennieWait.Api.csproj
 ```
 
 Apply migrations with:
 
 ```powershell
 dotnet ef database update `
-  --project Mova.Infrastructure/Mova.Infrastructure.csproj `
-  --startup-project Mova.Api/Mova.Api.csproj
+  --project PennieWait.Infrastructure/PennieWait.Infrastructure.csproj `
+  --startup-project PennieWait.Api/PennieWait.Api.csproj
 ```
 
 The exact environment file and database credentials must be available before starting the API.
@@ -788,7 +788,7 @@ The following are not fully implemented or exposed by the current API and should
 
 ## 23. Planned Product Concepts: Trustee and Circle / AJo
 
-**Important status note:** Trustee and Circle/AJo are product concepts for the MOVA roadmap. The current implementation described in this walkthrough does not establish that either feature is implemented, exposed through an API, or ready to handle real customer funds. Do not infer implementation from this documentation.
+**Important status note:** Trustee and Circle/AJo are product concepts for the PENNIEWAIT roadmap. The current implementation described in this walkthrough does not establish that either feature is implemented, exposed through an API, or ready to handle real customer funds. Do not infer implementation from this documentation.
 
 These concepts are separate from the existing personal Scheduled Wallet flow.
 
@@ -854,7 +854,7 @@ Before implementation, specify:
 - Moderator powers, member permissions, membership limits, invitation expiry, and approval/revocation behavior.
 - Contribution amount, frequency, deadlines, grace periods, and cycle activation requirements.
 - Payout order selection, whether it can be changed, and how changes are approved and audited.
-- Handling of late or missed contributions, defaults, disputes, member exit/removal, replacement members, and incomplete cycles.
+- Handling of late or missed contributions, defaults, disputes, member exit/remove, replacement members, and incomplete cycles.
 - Whether payouts are conditional on all contributions being received and what happens when a cycle is short.
 - Who legally owns contributed funds while pooled, who controls them, and who is responsible for settlement.
 - Provider integration, reconciliation, refunds, failed payouts, fraud controls, and regulatory/licensing requirements.

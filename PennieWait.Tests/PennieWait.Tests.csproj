@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PennieWait.Domain\PennieWait.Domain.csproj" />
+    <ProjectReference Include="..\PennieWait.Application\PennieWait.Application.csproj" />
+    <ProjectReference Include="..\PennieWait.Shared\PennieWait.Shared.csproj" />
+    <ProjectReference Include="..\PennieWait.Infrastructure\PennieWait.Infrastructure.csproj" />
+    <ProjectReference Include="..\PennieWait.Api\PennieWait.Api.csproj" />
+  </ItemGroup>
+
+</Project>
