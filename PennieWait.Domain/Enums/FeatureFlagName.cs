@@ -11,4 +11,9 @@ public enum FeatureFlagName
     DepositViaPaystack = 6,
     DepositViaMonnify = 7,
     DepositViaFlutterwave = 8,
+
+
+    Wallet,
+    Trustee,
+    Circle
 }

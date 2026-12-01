@@ -16,6 +16,7 @@ using PennieWait.Shared.Logging;
 using PennieWait.Shared.Common.Results;
 using PennieWait.Shared.Constants;
 using PennieWait.Application.Extensions;
+using PennieWait.Application.Interfaces.Service;
 
 namespace PennieWait.Application.BBL.Commands.AccountWalletTrustee;
 
@@ -70,19 +71,23 @@ public sealed class CreateTrusteeWalletCommand
         private readonly ILogger<Handler> _logger;
         private readonly INotificationQueue _notificationQueue;
         private readonly IPinChallenge _pinChallenge;
+        private readonly IFeatureFlagService _featureFlagService;
+
 
         public Handler(
             IIdentityService identityService,
             IUnitOfWork unitOfWork,
             ILogger<Handler> logger,
             INotificationQueue notificationQueue,
-            IPinChallenge pinChallenge)
+            IPinChallenge pinChallenge,
+            IFeatureFlagService featureFlagService)
         {
             _identityService = identityService;
             _unitOfWork = unitOfWork;
             _logger = logger;
             _notificationQueue = notificationQueue;
             _pinChallenge = pinChallenge;
+            _featureFlagService = featureFlagService;
         }
 
         public async Task<BaseResult<CreateTrusteeWalletResponseDto>> Handle(
@@ -116,6 +121,21 @@ public sealed class CreateTrusteeWalletCommand
                 return new BaseResult<CreateTrusteeWalletResponseDto>(
                     HttpStatusCode.Locked,
                     userMessage);
+            }
+
+            var isWalletEnabled = await _featureFlagService.IsEnabledAsync(
+                FeatureFlagName.Trustee,
+                cancellationToken);
+
+            if (!isWalletEnabled)
+            {
+                op.Warning(
+                    $"Wallet creation blocked for user {request.UserPublicId}. " +
+                    $"Feature flag '{FeatureFlagName.Wallet}' is disabled.");
+
+                return new BaseResult<CreateTrusteeWalletResponseDto>(
+                    HttpStatusCode.Forbidden,
+                    "Wallet creation is currently unavailable. Please check back later.");
             }
 
             var (challengeValid, challengeMessage) = await _pinChallenge.ValidateAsync(

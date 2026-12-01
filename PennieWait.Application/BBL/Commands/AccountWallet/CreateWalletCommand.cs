@@ -100,6 +100,7 @@ public sealed class CreateWalletCommand
         private readonly IWalletRuleService _walletRuleService;
         private readonly INotificationQueue _notificationQueue;
         private readonly IPinChallenge _pinChallenge;
+        private readonly IFeatureFlagService _featureFlagService;
 
         public Handler(
             IIdentityService identityService,
@@ -108,7 +109,8 @@ public sealed class CreateWalletCommand
             ISchedulePreviewService schedulePreviewService,
             IWalletRuleService walletRuleService,
             INotificationQueue notificationQueue,
-            IPinChallenge pinChallenge)
+            IPinChallenge pinChallenge,
+            IFeatureFlagService featureFlagService)
         {
             _identityService = identityService;
             _unitOfWork = unitOfWork;
@@ -117,6 +119,7 @@ public sealed class CreateWalletCommand
             _walletRuleService = walletRuleService;
             _notificationQueue = notificationQueue;
             _pinChallenge = pinChallenge;
+            _featureFlagService = featureFlagService;
         }
 
         public async Task<BaseResult<CreateWalletResponseDto>> Handle(
@@ -150,6 +153,21 @@ public sealed class CreateWalletCommand
                 return new BaseResult<CreateWalletResponseDto>(
                     HttpStatusCode.Locked,
                     userMessage);
+            }
+
+            var isWalletEnabled = await _featureFlagService.IsEnabledAsync(
+                FeatureFlagName.Wallet,
+                cancellationToken);
+
+            if (!isWalletEnabled)
+            {
+                op.Warning(
+                    $"Wallet creation blocked for user {request.UserPublicId}. " +
+                    $"Feature flag '{FeatureFlagName.Wallet}' is disabled.");
+
+                return new BaseResult<CreateWalletResponseDto>(
+                    HttpStatusCode.Forbidden,
+                    "Wallet creation is currently unavailable. Please check back later.");
             }
 
             var (challengeValid, challengeMessage) = await _pinChallenge.ValidateAsync(

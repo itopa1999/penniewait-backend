@@ -67,6 +67,29 @@ public static class DefaultFeatureFlags
                 IsEnabled = false,
                 Metadata = null,
             },
+
+
+            new FeatureFlag
+            {
+                Name = FeatureFlagName.Wallet,
+                Description = "",
+                IsEnabled = true,
+                Metadata = null,
+            },
+            new FeatureFlag
+            {
+                Name = FeatureFlagName.Trustee,
+                Description = "",
+                IsEnabled = true,
+                Metadata = null,
+            },
+            new FeatureFlag
+            {
+                Name = FeatureFlagName.Circle,
+                Description = "",
+                IsEnabled = true,
+                Metadata = null,
+            },
         ];
     }
 }

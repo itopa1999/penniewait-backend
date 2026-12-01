@@ -15,6 +15,7 @@ using Asp.Versioning;
 using PennieWait.Api.Filters;
 using static PennieWait.Application.BBL.PennieWaitAPIs.CalculateFeeQuery;
 using PennieWait.Domain.Enums;
+using static PennieWait.Application.BBL.PennieWaitAPIs.GetFeatureFlags;
 
 namespace PennieWait.Api.Controllers.V1;
 
@@ -149,7 +150,6 @@ public class PennieWaitController(
     }
 
 
-
     /// <summary>
     /// Calculates the PennieWait charges (creation fee + payout fees) and the
     /// total upfront charge for a given target amount, release amount,
@@ -176,6 +176,20 @@ public class PennieWaitController(
                 Releases = releases,
             },
             cancellationToken);
+
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+
+    [HttpGet("feature-flags")]
+    [EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<GetFeatureFlagsDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetFeatureFlag(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(
+            new GetFeatureFlags.Query(), cancellationToken);
 
         return StatusCode((int)result.StatusCode, result);
     }

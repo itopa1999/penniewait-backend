@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PennieWait.Application.ExternalAPI;
 using PennieWait.Application.Helpers;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Application.Interfaces.Security;
@@ -112,6 +111,7 @@ public sealed class CreateCircleCommand
         private readonly INotificationQueue _notificationQueue;
         private readonly CircleOptions _circleOptions;
         private readonly ExternalApiSettings _externalApiSettings;
+        private readonly IFeatureFlagService _featureFlagService;
 
         public Handler(
             IUnitOfWork unitOfWork,
@@ -120,7 +120,8 @@ public sealed class CreateCircleCommand
             ISavingsCircleService savingsCircleService,
             INotificationQueue notificationQueue,
             IOptions<CircleOptions> circleOptions,
-            IOptions<ExternalApiSettings> externalApiSettings)
+            IOptions<ExternalApiSettings> externalApiSettings,
+            IFeatureFlagService featureFlagService)
         {
             _unitOfWork = unitOfWork;
             _logger = logger;
@@ -129,6 +130,7 @@ public sealed class CreateCircleCommand
             _notificationQueue = notificationQueue;
             _circleOptions = circleOptions.Value;
             _externalApiSettings = externalApiSettings.Value;
+            _featureFlagService = featureFlagService;
         }
 
         public async Task<BaseResult<CreateCircleResponseDto>> Handle(
@@ -159,6 +161,21 @@ public sealed class CreateCircleCommand
                         ? "Your account is currently restricted from creating wallets. Please contact support."
                         : permissions.StatusDescription,
                     HttpStatusCode.Locked);
+            }
+
+            var isWalletEnabled = await _featureFlagService.IsEnabledAsync(
+                FeatureFlagName.Circle,
+                cancellationToken);
+
+            if (!isWalletEnabled)
+            {
+                op.Warning(
+                    $"Wallet creation blocked for user {request.UserPublicId}. " +
+                    $"Feature flag '{FeatureFlagName.Wallet}' is disabled.");
+
+                return new BaseResult<CreateCircleResponseDto>(
+                    HttpStatusCode.Forbidden,
+                    "Wallet creation is currently unavailable. Please check back later.");
             }
 
             var (challengeValid, challengeMessage) = await _pinChallenge.ValidateAsync(
