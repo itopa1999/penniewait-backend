@@ -131,6 +131,7 @@ public sealed class LinkAccountToBank
             }
 
             var bankAccount = await _unitOfWork.Query<BankAccount>()
+                .AsNoTracking()
                 .FirstOrDefaultAsync(
                     b => b.Id == request.BankAccountId
                          && b.UserPublicId == request.UserPublicId

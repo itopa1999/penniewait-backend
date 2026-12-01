@@ -176,12 +176,57 @@ public sealed class WalletDetails
             try
             {
                 var wallet = await _unitOfWork.Query<Wallet>()
-                    .Where(w => w.Id == request.WalletId
-                                && w.UserPublicId == request.UserPublicId
-                                && w.Type == WalletType.Scheduled)
-                    .Include(w => w.Rule)
-                    .Include(w => w.Category)
-                    .Include(w => w.ScheduledReleases)
+                    .AsNoTracking()
+                    .Where(w => w.Id == request.WalletId &&
+                                w.UserPublicId == request.UserPublicId &&
+                                w.Type == WalletType.Scheduled)
+                    .Select(w => new
+                    {
+                        w.Id,
+                        w.Name,
+                        w.Description,
+                        w.Status,
+                        w.PayoutDestination,
+                        w.CategoryId,
+                        Category = w.Category == null
+                            ? null
+                            : new
+                            {
+                                w.Category.Name,
+                                w.Category.Icon
+                            },
+                        w.TargetAmount,
+                        w.LockedAmount,
+                        w.TotalReleasedAmount,
+                        w.AvailableAmount,
+                        w.ResetAmount,
+                        w.TotalWithdrawnAmount,
+                        w.RestartCount,
+                        w.CreatedAt,
+                        w.ModifiedAt,
+                        w.UtilityType,
+                        w.UtilityConfigJson,
+                        Rule = w.Rule == null
+                            ? null
+                            : new
+                            {
+                                w.Rule.Amount,
+                                w.Rule.Frequency,
+                                w.Rule.FrequencyConfig,
+                                w.Rule.StartDate,
+                                w.Rule.EndDate
+                            },
+                        ScheduledReleases = w.ScheduledReleases
+                            .Select(r => new
+                            {
+                                r.Id,
+                                r.Status,
+                                r.Amount,
+                                r.ScheduledFor,
+                                r.ReleasedAt
+                            })
+                            .ToList()
+                    })
                     .FirstOrDefaultAsync(cancellationToken);
 
                 if (wallet == null)
@@ -193,7 +238,15 @@ public sealed class WalletDetails
 
                 var renewalPolicy = await _unitOfWork.Query<RenewalPolicy>()
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(p => p.WalletId == wallet.Id, cancellationToken);
+                    .Where(p => p.WalletId == wallet.Id)
+                    .Select(p => new
+                    {
+                        p.Status,
+                        p.TriggerType,
+                        p.RefillAmountType,
+                        p.RefillAmount
+                    })
+                    .FirstOrDefaultAsync(cancellationToken);
 
                 var schedulePreviewResult = await _mediator.Send(
                     new GetWalletSchedulePreviewQuery.Query
@@ -204,7 +257,7 @@ public sealed class WalletDetails
                     cancellationToken);
 
                 var rule = wallet.Rule;
-                var releases = wallet.ScheduledReleases ?? new List<ScheduledRelease>();
+                var releases = wallet.ScheduledReleases;
 
                 var completedReleases = releases
                     .Where(r => r.Status == ReleaseStatus.Released)

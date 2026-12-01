@@ -52,11 +52,25 @@ public sealed class GetCircleDetailsQuery
             // ── 1. Load wallet, verify ownership + type ────────────────
             var wallet = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
-                .Include(w => w.Category)
+                .Where(w => w.Id == request.WalletId &&
+                            w.UserPublicId == request.UserPublicId &&
+                            w.Type == WalletType.Circle)
+                .Select(w => new
+                {
+                    w.Id,
+                    w.Type,
+                    w.SavingsCircleId,
+                    CategoryId = w.Category != null ? (long?)w.Category.Id : null,
+                    CategoryName = w.Category != null ? w.Category.Name : null,
+                    CategoryIcon = w.Category != null ? w.Category.Icon : null,
+                    w.AvailableAmount,
+                    w.LockedAmount,
+                    w.TargetAmount,
+                    w.FundedAmount,
+                    w.TotalReleasedAmount,
+                    w.TotalWithdrawnAmount
+                })
                 .FirstOrDefaultAsync(
-                    w => w.Id == request.WalletId &&
-                         w.UserPublicId == request.UserPublicId
-                         && w.Type == WalletType.Circle,
                     cancellationToken);
 
             if (wallet is null)
@@ -334,9 +348,9 @@ public sealed class GetCircleDetailsQuery
                     Status = circle.Status.ToString(),
                     OrganizerPublicId = circle.OrganizerUserPublicId,
                     OrganizerName = organizerName,
-                    CategoryId = wallet.Category?.Id,
-                    CategoryName = wallet.Category?.Name,
-                    CategoryIcon = wallet.Category?.Icon,
+                    CategoryId = wallet.CategoryId,
+                    CategoryName = wallet.CategoryName,
+                    CategoryIcon = wallet.CategoryIcon,
                     CreatedAt = circle.CreatedAt,
                     StartedAt = circle.Status != SavingsCircleStatus.Draft
                         ? circle.StartDate

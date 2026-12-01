@@ -92,7 +92,6 @@ public sealed class GetReleasesQuery
                 var wallets = await _unitOfWork.Query<Wallet>()
                     .AsNoTracking()
                     .Where(w => w.UserPublicId == request.UserPublicId)
-                    .Include(w => w.Category)
                     .Select(w => new
                     {
                         w.Id,
@@ -173,6 +172,13 @@ public sealed class GetReleasesQuery
                 var rules = await _unitOfWork.Query<WalletRule>()
                     .AsNoTracking()
                     .Where(r => walletIds.Contains(r.WalletId))
+                    .Select(r => new WalletRule
+                    {
+                        WalletId = r.WalletId,
+                        Amount = r.Amount,
+                        Frequency = r.Frequency,
+                        FrequencyConfig = r.FrequencyConfig
+                    })
                     .ToListAsync(cancellationToken);
 
                 var rulesByWallet = rules.ToDictionary(r => r.WalletId);

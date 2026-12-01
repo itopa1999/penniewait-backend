@@ -86,9 +86,6 @@ public sealed class GetAllWallets
             {
                 var query = _unitOfWork.Query<Wallet>()
                     .Where(w => w.UserPublicId == request.UserPublicId)
-                    .Include(w => w.Category)
-                    .Include(w => w.Rule)
-                    .Include(w => w.ScheduledReleases)
                     .AsQueryable();
 
                 // ─── Search filter ────────────────────────────
@@ -112,7 +109,36 @@ public sealed class GetAllWallets
 
                 var totalCount = await query.CountAsync(cancellationToken);
 
-                var allWallets = await query.ToListAsync(cancellationToken);
+                var allWallets = await query
+                    .AsNoTracking()
+                    .Select(w => new
+                    {
+                        w.Id,
+                        w.Name,
+                        w.CategoryId,
+                        CategoryName = w.Category != null ? w.Category.Name : null,
+                        CategoryIcon = w.Category != null ? w.Category.Icon : null,
+                        w.TargetAmount,
+                        w.LockedAmount,
+                        w.Status,
+                        w.Type,
+                        w.CreatedAt,
+                        Rule = w.Rule == null
+                            ? null
+                            : new
+                            {
+                                w.Rule.Amount,
+                                w.Rule.Frequency,
+                                w.Rule.FrequencyConfig
+                            },
+                        NextReleaseDate = w.ScheduledReleases
+                            .Where(sr => sr.Status == ReleaseStatus.Scheduled &&
+                                         sr.ScheduledFor > DateTimeOffset.UtcNow)
+                            .OrderBy(sr => sr.ScheduledFor)
+                            .Select(sr => (DateTimeOffset?)sr.ScheduledFor)
+                            .FirstOrDefault()
+                    })
+                    .ToListAsync(cancellationToken);
 
                 // Totals reflect the filtered set, not the entire wallet list.
                 var totalControlledAmount = allWallets.Sum(w => w.LockedAmount.ToDecimal());
@@ -134,12 +160,12 @@ public sealed class GetAllWallets
                 var pagedWalletIds = pagedWallets.Select(w => w.Id).ToList();
 
                 var policies = await _unitOfWork.Query<RenewalPolicy>()
+                    .AsNoTracking()
                     .Where(p => pagedWalletIds.Contains(p.WalletId))
                     .Select(p => new
                     {
                         p.WalletId,
                         p.Status,
-                        p.IsEnabled,
                         p.TriggerType,
                         p.RefillAmountType,
                         p.RefillAmount
@@ -151,18 +177,7 @@ public sealed class GetAllWallets
                 var walletDtos = pagedWallets.Select(w =>
                 {
                     var rule = w.Rule;
-
-                    DateTimeOffset? nextReleaseDate = null;
-                    if (rule != null)
-                    {
-                        var nextRelease = w.ScheduledReleases?
-                            .Where(sr => sr.Status == ReleaseStatus.Scheduled
-                                         && sr.ScheduledFor > DateTimeOffset.UtcNow)
-                            .OrderBy(sr => sr.ScheduledFor)
-                            .FirstOrDefault();
-
-                        nextReleaseDate = nextRelease?.ScheduledFor;
-                    }
+                    var nextReleaseDate = w.NextReleaseDate;
 
                     // ─── Progress: per-cycle ──────────────────
                     var hasPolicy = policyByWalletId.TryGetValue(w.Id, out var policy);
@@ -208,8 +223,8 @@ public sealed class GetAllWallets
                         WalletId = w.Id,
                         Name = w.Name,
                         CategoryId = w.CategoryId,
-                        CategoryName = w.Category?.Name ?? "Other",
-                        CategoryIcon = w.Category?.Icon ?? "FileText",
+                        CategoryName = w.CategoryName ?? "Other",
+                        CategoryIcon = w.CategoryIcon ?? "FileText",
                         TargetAmount = w.TargetAmount.ToDecimal(),
                         LockedAmount = w.LockedAmount.ToDecimal(),
                         ProgressPercentage = progressPercentage,

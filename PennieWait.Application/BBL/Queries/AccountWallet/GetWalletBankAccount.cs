@@ -48,11 +48,24 @@ public sealed class GetWalletBankAccount
             var wallet = await _unitOfWork
                 .Query<Wallet>()
                 .AsNoTracking()
-                .Include(w => w.BankAccount)
+                .Where(w =>
+                    w.Id == request.WalletId &&
+                    w.UserPublicId == request.UserPublicId)
+                .Select(w => new
+                {
+                    w.BankAccountId,
+                    BankAccount = w.BankAccount == null
+                        ? null
+                        : new BankAccountDto
+                        {
+                            Id = w.BankAccount.Id,
+                            AccountName = w.BankAccount.AccountName,
+                            AccountNumber = w.BankAccount.AccountNumber,
+                            BankName = w.BankAccount.BankName,
+                            BankImageUrl = w.BankAccount.BankImageUrl
+                        }
+                })
                 .FirstOrDefaultAsync(
-                    w =>
-                        w.Id == request.WalletId &&
-                        w.UserPublicId == request.UserPublicId,
                     cancellationToken);
 
             if (wallet is null)
@@ -70,21 +83,10 @@ public sealed class GetWalletBankAccount
                     null);
             }
 
-            var bankAccount = wallet.BankAccount;
-
-            var response = new BankAccountDto
-            {
-                Id = bankAccount.Id,
-                AccountName = bankAccount.AccountName,
-                AccountNumber = bankAccount.AccountNumber,
-                BankName = bankAccount.BankName,
-                BankImageUrl = bankAccount.BankImageUrl
-            };
-
             return new BaseResult<BankAccountDto>(
                 HttpStatusCode.OK,
                 "Wallet bank account retrieved successfully.",
-                response);
+                wallet.BankAccount);
         }
     }
 }

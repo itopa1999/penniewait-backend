@@ -58,9 +58,14 @@ public sealed class GetCircleRoundsQuery
             {
                 var wallet = await _unitOfWork.Query<Wallet>()
                     .AsNoTracking()
+                    .Where(w => w.Id == request.WalletId &&
+                                w.UserPublicId == request.UserPublicId)
+                    .Select(w => new
+                    {
+                        w.Type,
+                        w.SavingsCircleId
+                    })
                     .FirstOrDefaultAsync(
-                        w => w.Id == request.WalletId &&
-                             w.UserPublicId == request.UserPublicId,
                         cancellationToken);
 
                 if (wallet is null)

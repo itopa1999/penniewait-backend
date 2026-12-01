@@ -94,6 +94,7 @@ public sealed class HomeQuery
             }
 
             var user = await _unitOfWork.Query<User>()
+                .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.PublicId == request.UserPublicId, cancellationToken);
 
             if (user is null)
@@ -104,12 +105,28 @@ public sealed class HomeQuery
             try
             {
                 var allWallets = await _unitOfWork.Query<Wallet>()
+                    .AsNoTracking()
                     .Where(w => w.UserPublicId == request.UserPublicId)
-                    .Include(w => w.Category)
-                    .Include(w => w.Rule)
                     .OrderByDescending(w => w.Status == WalletStatus.Active)
                     .ThenByDescending(w => w.Status == WalletStatus.Paused)
                     .ThenByDescending(w => w.CreatedAt)
+                    .Select(w => new
+                    {
+                        w.Id,
+                        w.Name,
+                        w.CategoryId,
+                        CategoryName = w.Category != null ? w.Category.Name : null,
+                        CategoryIcon = w.Category != null ? w.Category.Icon : null,
+                        w.TargetAmount,
+                        w.AvailableAmount,
+                        w.LockedAmount,
+                        w.Status,
+                        w.Type,
+                        w.CreatedAt,
+                        ReleaseAmount = w.Rule != null
+                            ? w.Rule.Amount.ToDecimal()
+                            : (decimal?)null
+                    })
                     .ToListAsync(cancellationToken);
 
                 var displayedWallets = allWallets
@@ -122,6 +139,7 @@ public sealed class HomeQuery
                 var walletIds = displayedWallets.Select(w => w.Id).ToList();
 
                 var policies = await _unitOfWork.Query<RenewalPolicy>()
+                    .AsNoTracking()
                     .Where(p => walletIds.Contains(p.WalletId))
                     .Select(p => new
                     {
@@ -139,7 +157,8 @@ public sealed class HomeQuery
 
                 var todayReleased = await (
                     from sr in _unitOfWork.Query<ScheduledRelease>()
-                    join w in _unitOfWork.Query<Wallet>() on sr.WalletId equals w.Id
+                    join w in _unitOfWork.Query<Wallet>().AsNoTracking()
+                        on sr.WalletId equals w.Id
                     where sr.Status == ReleaseStatus.Released
                           && sr.ReleasedAt >= todayStart
                           && sr.ReleasedAt < tomorrowStart
@@ -167,10 +186,10 @@ public sealed class HomeQuery
                         Id = w.Id,
                         WalletName = w.Name,
                         CategoryId = w.CategoryId,
-                        CategoryName = w.Category?.Name ?? "Other",
-                        CategoryIcon = w.Category?.Icon ?? "FileText",
+                        CategoryName = w.CategoryName ?? "Other",
+                        CategoryIcon = w.CategoryIcon ?? "FileText",
                         TargetAmount = w.TargetAmount.ToDecimal(),
-                        ReleaseAmount = w.Rule?.Amount.ToDecimal() ?? 0m,
+                        ReleaseAmount = w.ReleaseAmount ?? 0m,
                         Status = w.Status.ToString(),
                         Type = w.Type.ToString(),
                         HasAutomation = hasPolicy,
@@ -258,6 +277,7 @@ public sealed class HomeQuery
             var windowEnd = currentMonthStart.AddMonths(1);
 
             var wallets = await _unitOfWork.Query<Wallet>()
+                .AsNoTracking()
                 .Where(w => w.UserPublicId == userPublicId
                             && w.CreatedAt >= windowStart
                             && w.CreatedAt < windowEnd)

@@ -64,9 +64,15 @@ public sealed class GetRenewalPolicyQuery
         {
             var wallet = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
+                .Where(x => x.Id == request.WalletId
+                            && x.UserPublicId == request.UserPublicId)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.Name,
+                    x.TargetAmount
+                })
                 .FirstOrDefaultAsync(
-                    x => x.Id == request.WalletId
-                         && x.UserPublicId == request.UserPublicId,
                     cancellationToken);
 
             if (wallet is null)
@@ -78,8 +84,24 @@ public sealed class GetRenewalPolicyQuery
 
             var policy = await _unitOfWork.Query<RenewalPolicy>()
                 .AsNoTracking()
+                .Where(x => x.WalletId == wallet.Id)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.IsEnabled,
+                    x.Status,
+                    x.TriggerType,
+                    x.TriggerAmount,
+                    x.RefillAmountType,
+                    x.RefillAmount,
+                    x.RefillUntilMainBalanceExhausted,
+                    x.MinMainBalance,
+                    x.MaxRenewals,
+                    x.RenewalsCount,
+                    x.CreatedAt,
+                    x.ModifiedAt
+                })
                 .FirstOrDefaultAsync(
-                    x => x.WalletId == wallet.Id,
                     cancellationToken);
 
             if (policy is null)

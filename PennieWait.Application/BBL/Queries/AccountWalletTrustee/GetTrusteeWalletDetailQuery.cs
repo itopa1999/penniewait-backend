@@ -86,11 +86,29 @@ public sealed class GetTrusteeWalletDetailQuery
         {
             var wallet = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
-                .Include(w => w.Category)
+                .Where(w => w.Id == request.WalletId &&
+                            w.UserPublicId == request.UserPublicId &&
+                            w.Type == WalletType.Trustee)
+                .Select(w => new
+                {
+                    w.Id,
+                    w.Name,
+                    w.Description,
+                    w.CategoryId,
+                    CategoryName = w.Category != null ? w.Category.Name : null,
+                    CategoryIcon = w.Category != null ? w.Category.Icon : null,
+                    w.TargetAmount,
+                    w.LockedAmount,
+                    w.TotalReleasedAmount,
+                    w.AvailableAmount,
+                    w.Status,
+                    w.Type,
+                    w.CreatedAt,
+                    w.CompletedAt,
+                    w.ClosedAt,
+                    w.WalletTrusteeId
+                })
                 .FirstOrDefaultAsync(
-                    w => w.Id == request.WalletId &&
-                         w.UserPublicId == request.UserPublicId
-                         && w.Type == WalletType.Trustee,
                     cancellationToken);
 
             if (wallet is null)
@@ -174,8 +192,8 @@ public sealed class GetTrusteeWalletDetailQuery
                 Name = wallet.Name,
                 Description = wallet.Description,
                 CategoryId = wallet.CategoryId,
-                CategoryName = wallet.Category?.Name ?? "Other",
-                CategoryIcon = wallet.Category?.Icon ?? "FileText",
+                CategoryName = wallet.CategoryName ?? "Other",
+                CategoryIcon = wallet.CategoryIcon ?? "FileText",
                 TargetAmount = targetAmount,
                 LockedAmount = wallet.LockedAmount.ToDecimal(),
                 TotalReleasedAmount = totalReleased,

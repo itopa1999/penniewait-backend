@@ -149,7 +149,14 @@ public class WalletRuleValidator : IWalletRuleValidator
             return;
 
         var existingRules = await _unitOfWork.Query<WalletRule>()
+            .AsNoTracking()
             .Where(r => r.WalletId == rule.WalletId)
+            .Select(r => new
+            {
+                r.Id,
+                r.Frequency,
+                r.FrequencyConfig
+            })
             .ToListAsync(cancellationToken);
 
         if (existingRules == null || !existingRules.Any())

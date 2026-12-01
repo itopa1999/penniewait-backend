@@ -58,9 +58,14 @@ public sealed class GetRenewalEventsQuery
         {
             var wallet = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
+                .Where(x => x.Id == request.WalletId
+                            && x.UserPublicId == request.UserPublicId)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.Name
+                })
                 .FirstOrDefaultAsync(
-                    x => x.Id == request.WalletId
-                         && x.UserPublicId == request.UserPublicId,
                     cancellationToken);
 
             if (wallet is null)

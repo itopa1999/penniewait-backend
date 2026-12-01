@@ -40,18 +40,15 @@ public sealed class GetWithdrawalAvailableBalancesQuery
                     wallet.AvailableAmount.MinorUnits > 0)
                 .OrderBy(wallet => wallet.Name)
                 .ThenBy(wallet => wallet.Id)
-                .ToListAsync(cancellationToken);
-
-            var walletBalances = wallets
                 .Select(wallet => new WalletAvailableBalance(
                     wallet.Id,
                     wallet.Name,
                     wallet.AvailableAmount.ToDecimal()))
-                .ToArray();
+                .ToArrayAsync(cancellationToken);
 
             var response = new Response(
-                walletBalances.Sum(wallet => wallet.AvailableAmount),
-                walletBalances);
+                wallets.Sum(wallet => wallet.AvailableAmount),
+                wallets);
 
             return new BaseResult<Response>(
                 HttpStatusCode.OK,

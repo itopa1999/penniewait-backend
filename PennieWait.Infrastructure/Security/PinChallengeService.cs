@@ -55,12 +55,13 @@ public sealed class PinChallengeService : IPinChallenge
         return (false, "Please verify your PIN again.");
         var now = DateTimeOffset.UtcNow;
         var challenge = await _context.PinChallenges
-        .Where(c => c.UserPublicId == userPublicId
-                    && c.PinChallengeType == pinChallengeType
-                    && !c.IsUsed
-                    && c.ExpiresAt > now)
-        .OrderByDescending(c => c.ExpiresAt)
-        .FirstOrDefaultAsync(cancellationToken);
+            .AsNoTracking()
+            .Where(c => c.UserPublicId == userPublicId
+                        && c.PinChallengeType == pinChallengeType
+                        && !c.IsUsed
+                        && c.ExpiresAt > now)
+            .OrderByDescending(c => c.ExpiresAt)
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (challenge is null)
             return (false, "Please verify your PIN again.");

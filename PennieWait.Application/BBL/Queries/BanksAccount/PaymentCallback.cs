@@ -47,8 +47,15 @@ public sealed class PaymentCallback
             var transaction = await _unitOfWork
                 .Query<Transaction>()
                 .AsNoTracking()
+                .Where(x => x.Reference == request.Reference)
+                .Select(x => new PaymentCallbackDto
+                {
+                    Reference = x.Reference ?? request.Reference,
+                    Status = x.Status.ToString(),
+                    Amount = x.Amount.ToDecimal(),
+                    CreatedAt = x.CreatedAt
+                })
                 .FirstOrDefaultAsync(
-                    x => x.Reference == request.Reference,
                     cancellationToken);
 
             if (transaction is null)
@@ -62,13 +69,7 @@ public sealed class PaymentCallback
             return new BaseResult<PaymentCallbackDto>(
                 HttpStatusCode.OK,
                 "Transaction retrieved successfully",
-                new PaymentCallbackDto
-                {
-                    Reference = transaction.Reference ?? request.Reference,
-                    Status = transaction.Status.ToString(),
-                    Amount = transaction.Amount.ToDecimal(),
-                    CreatedAt = transaction.CreatedAt
-                }
+                transaction
             );
         }
     }

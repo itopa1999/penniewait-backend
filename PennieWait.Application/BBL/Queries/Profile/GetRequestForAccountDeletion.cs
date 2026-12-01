@@ -67,6 +67,7 @@ public sealed class GetRequestForAccountDeletion
             }
 
             var user = await _unitOfWork.Query<User>()
+                .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.PublicId == request.UserPublicId, cancellationToken);
 
             if (user is null)
@@ -92,6 +93,13 @@ public sealed class GetRequestForAccountDeletion
             var wallets = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
                 .Where(w => w.UserPublicId == request.UserPublicId)
+                .Select(w => new
+                {
+                    w.Id,
+                    w.LockedAmount,
+                    w.AvailableAmount,
+                    w.Status
+                })
                 .ToListAsync(cancellationToken);
 
             dto.WalletBalance = wallets

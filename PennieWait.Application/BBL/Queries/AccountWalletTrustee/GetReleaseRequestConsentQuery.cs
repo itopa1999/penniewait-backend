@@ -81,7 +81,13 @@ public sealed class GetReleaseRequestConsentQuery
 
             var wallet = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
-                .FirstOrDefaultAsync(w => w.Id == releaseRequest.WalletId && w.Type == WalletType.Trustee, cancellationToken);
+                .Where(w => w.Id == releaseRequest.WalletId && w.Type == WalletType.Trustee)
+                .Select(w => new
+                {
+                    w.WalletTrusteeId,
+                    w.Name
+                })
+                .FirstOrDefaultAsync(cancellationToken);
 
             if (wallet is null)
             {

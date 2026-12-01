@@ -52,6 +52,7 @@ public sealed class GetCircleConsentQuery
 
             var normalizedInviteCode = request.InviteCode.Trim().ToUpperInvariant();
             var circle = await _unitOfWork.Query<SavingsCircle>()
+                .AsNoTracking()
                 .Include(c => c.Members)
                 .FirstOrDefaultAsync(
                     c => c.InviteCode != null && c.InviteCode.ToUpper() == normalizedInviteCode,

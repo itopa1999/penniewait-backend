@@ -50,7 +50,13 @@ public sealed class GetCircleContributionsQuery
             {
                 var wallet = await _unitOfWork.Query<Wallet>()
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(w => w.Id == request.WalletId && w.Type == WalletType.Circle, cancellationToken);
+                    .Where(w => w.Id == request.WalletId && w.Type == WalletType.Circle)
+                    .Select(w => new
+                    {
+                        w.SavingsCircleId,
+                        w.Name
+                    })
+                    .FirstOrDefaultAsync(cancellationToken);
 
                 if (wallet is null || wallet.SavingsCircleId is null)
                     return Bad("Circle wallet not found.", HttpStatusCode.NotFound);

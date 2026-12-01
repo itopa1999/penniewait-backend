@@ -82,9 +82,10 @@ public sealed class GetWalletPayouts
 
             var wallet = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
+                .Where(x => x.Id == request.WalletId &&
+                            x.UserPublicId == request.UserPublicId)
+                .Select(x => new { x.Id })
                 .FirstOrDefaultAsync(
-                    x => x.Id == request.WalletId &&
-                         x.UserPublicId == request.UserPublicId,
                     cancellationToken);
 
             if (wallet is null)

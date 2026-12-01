@@ -71,8 +71,18 @@ public sealed class GetWalletSchedulePreviewQuery
 
             var wallet = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
+                .Where(
+                    x => x.Id == request.WalletId &&
+                         x.UserPublicId == request.UserPublicId &&
+                         x.Type == WalletType.Scheduled)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.TargetAmount,
+                    x.TotalReleasedAmount,
+                    x.LockedAmount
+                })
                 .FirstOrDefaultAsync(
-                    x => x.Id == request.WalletId && x.UserPublicId == request.UserPublicId && x.Type == WalletType.Scheduled,
                     cancellationToken);
 
             if (wallet is null)
@@ -111,7 +121,15 @@ public sealed class GetWalletSchedulePreviewQuery
 
             var rule = await _unitOfWork.Query<WalletRule>()
                 .AsNoTracking()
-                .FirstOrDefaultAsync(x => x.WalletId == wallet.Id, cancellationToken);
+                .Where(x => x.WalletId == wallet.Id)
+                .Select(x => new WalletRule
+                {
+                    Amount = x.Amount,
+                    Frequency = x.Frequency,
+                    FrequencyConfig = x.FrequencyConfig,
+                    StartDate = x.StartDate
+                })
+                .FirstOrDefaultAsync(cancellationToken);
 
             if (rule is not null && wallet.LockedAmount.MinorUnits > 0)
             {

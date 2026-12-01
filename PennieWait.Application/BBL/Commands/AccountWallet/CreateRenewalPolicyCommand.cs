@@ -180,11 +180,11 @@ public sealed class CreateRenewalPolicyCommand
             }
 
             var existingPolicy = await _unitOfWork.Query<RenewalPolicy>()
-                .FirstOrDefaultAsync(
+                .AnyAsync(
                     x => x.WalletId == wallet.Id,
                     cancellationToken);
 
-            if (existingPolicy is not null)
+            if (existingPolicy)
             {
                 op.Warning("Renewal policy already exists for this wallet.");
                 return new BaseResult<CreateRenewalPolicyResponseDto>(
@@ -193,8 +193,10 @@ public sealed class CreateRenewalPolicyCommand
             }
 
             var walletRule = await _unitOfWork.Query<WalletRule>()
+                .AsNoTracking()
+                .Where(x => x.WalletId == wallet.Id)
+                .Select(x => new { x.Amount })
                 .FirstOrDefaultAsync(
-                    x => x.WalletId == wallet.Id,
                     cancellationToken);
 
             if (walletRule is null)
