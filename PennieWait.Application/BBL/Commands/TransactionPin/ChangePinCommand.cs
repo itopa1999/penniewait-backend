@@ -163,12 +163,29 @@ public sealed class ChangePinCommand
                     "Transaction PIN has not been set.");
             }
 
-            var isCurrentPinValid = await _transactionPinService.VerifyPinAsync(
+            var verificationResult = await _transactionPinService.VerifyPinForChangeAsync(
                 request.UserPublicId,
                 request.CurrentPin,
                 cancellationToken);
 
-            if (!isCurrentPinValid)
+            if (verificationResult is TransactionPinVerificationResult.Locked
+                or TransactionPinVerificationResult.LockedNow)
+            {
+                op.Warning($"Transaction PIN locked for user {request.UserPublicId}.");
+                return new BaseResult<object>(
+                    HttpStatusCode.Locked,
+                    "Too many incorrect PIN attempts. Your transaction PIN is locked for 1 hour. Please try again in 1 hour.");
+            }
+
+            if (verificationResult == TransactionPinVerificationResult.InvalidFinalWarning)
+            {
+                op.Warning($"Transaction PIN final warning for user {request.UserPublicId}.");
+                return new BaseResult<object>(
+                    HttpStatusCode.BadRequest,
+                    "Incorrect PIN. One more incorrect attempt will lock your PIN for 1 hour.");
+            }
+
+            if (verificationResult != TransactionPinVerificationResult.Verified)
             {
                 op.Warning("Invalid current PIN.");
                 return new BaseResult<object>(

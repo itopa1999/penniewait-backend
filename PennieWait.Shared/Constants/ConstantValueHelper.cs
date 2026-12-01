@@ -22,6 +22,7 @@ public static class OtpPurpose
 {
     public const string AccountVerification = "ACCOUNT_VERIFICATION";
     public const string PasswordReset = "PASSWORD_RESET";
+    public const string PasswordResetAuthorization = "PASSWORD_RESET_AUTHORIZATION";
     public const string Login = "LOGIN";
     public const string TransactionPin = "TRANSACTION_PIN";
 }

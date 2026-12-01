@@ -283,14 +283,15 @@ public class AuthenticationController(
     }
 
     /// <summary>
-    /// Verifies the password-reset OTP before the user is allowed to set
-    /// a new password.
+    /// Verifies the password-reset OTP and returns a short-lived reset
+    /// authorization token.
     /// </summary>
     [HttpPost("verify-forgot-password")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(BaseResult<VerifyPasswordTokenResponseDto>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.Unauthorized)]
     public async Task<IActionResult> VerifyForgotPasswordToken(
         [FromBody] VerifyPasswordTokenCommand.Command command,
         CancellationToken cancellationToken)
@@ -300,13 +301,15 @@ public class AuthenticationController(
     }
 
     /// <summary>
-    /// Completes the forgot-password flow by setting the new password.
+    /// Completes the forgot-password flow using the reset authorization token
+    /// returned by the OTP verification endpoint.
     /// </summary>
     [HttpPost("reset-password")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.Unauthorized)]
     public async Task<IActionResult> ResetForgotPassword(
         [FromBody] ResetPasswordCommand.Command command,
         CancellationToken cancellationToken)

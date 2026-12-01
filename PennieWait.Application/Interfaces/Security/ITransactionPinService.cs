@@ -24,6 +24,11 @@ public interface ITransactionPinService
         PinChallengeType pinChallengeType,
         CancellationToken cancellationToken = default);
 
+    Task<TransactionPinVerificationResult> VerifyPinForChangeAsync(
+        string UserPublicId,
+        string pin,
+        CancellationToken cancellationToken = default);
+
     Task<bool> ResetPinAsync(
         string UserPublicId,
         CancellationToken cancellationToken = default);

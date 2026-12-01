@@ -236,7 +236,8 @@ public sealed class VerifyAccountCommand
                     Balance = user.Balance.ToDecimal(),
                     AccessToken = accessToken,
                     RefreshToken = refreshTokenValue,
-                    AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(15),
+                    AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(
+                        _jwtTokenGenerator.AccessTokenExpiryMinutes),
                     CurrentStage = OnboardingStage.Verify.ToString(),
                     CurrentStageValue = (int)OnboardingStage.Verify,
                     NextStage = OnboardingStage.Pin.ToString(),

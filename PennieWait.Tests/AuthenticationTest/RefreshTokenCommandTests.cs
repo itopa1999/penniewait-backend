@@ -125,6 +125,10 @@ public sealed class RefreshTokenCommandTests : BaseTest
     private void SetupJwtGeneration()
     {
         _jwtGenerator
+            .SetupGet(x => x.AccessTokenExpiryMinutes)
+            .Returns(15);
+
+        _jwtGenerator
             .Setup(x => x.GenerateToken(
                 It.IsAny<long>(),
                 It.IsAny<string>(),
@@ -299,7 +303,7 @@ public sealed class RefreshTokenCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WhenUserMissing_RollsBackTransaction()
+    public async Task Handle_WhenUserMissing_DoesNotStartTransaction()
     {
         SetupValidIncomingToken();
         SetupUserNotFound();
@@ -307,7 +311,7 @@ public sealed class RefreshTokenCommandTests : BaseTest
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
-        Assert.Equal(1, UnitOfWork.BeginCount);
+        Assert.Equal(0, UnitOfWork.BeginCount);
         Assert.Equal(0, UnitOfWork.CommitCount);
     }
 
@@ -372,56 +376,36 @@ public sealed class RefreshTokenCommandTests : BaseTest
     // ---------------------------------------------------------
 
     [Fact]
-    public async Task Handle_WhenSaveChangesThrows_RollsBackIncomingTokenRevocation()
+    public async Task Handle_WhenTokenIsRevokedConcurrently_DoesNotIssueReplacementToken()
     {
         var incoming = BuildRefreshToken();
         SetupValidIncomingToken(incoming);
         SetupUserExists();
-        SetupRoles();
+        var concurrentRevokedAt = DateTimeOffset.UtcNow;
+        _identityService
+            .Setup(x => x.GetRolesAsync(
+                It.IsAny<long>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<long, CancellationToken>((_, _) =>
+                Context.RefreshTokens
+                    .Where(x => x.Id == incoming.Id && x.RevokedAt == null)
+                    .ExecuteUpdate(setters => setters
+                        .SetProperty(x => x.RevokedAt, concurrentRevokedAt)
+                        .SetProperty(x => x.RevocationReason, "Concurrent refresh")))
+            .ReturnsAsync(new List<string>());
         SetupJwtGeneration();
         SetupNewTokenCreation();
 
-        var failingUow = new Mock<PennieWait.Application.Interfaces.Persistence.IUnitOfWork>();
+        var handler = CreateHandler();
+        var result = await handler.Handle(CreateCommand(), default);
 
-        failingUow
-            .Setup(x => x.BeginTransactionAsync(It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-        failingUow
-            .Setup(x => x.Query<User>())
-            .Returns(Context.UserDetails.AsQueryable());
+        Assert.False(result.IsSuccess);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, result.StatusCode);
+        Assert.Equal(1, await Context.RefreshTokens.CountAsync());
 
-        failingUow
-            .Setup(x => x.Update(It.IsAny<RefreshToken>()))
-            .Callback<RefreshToken>(t =>
-            {
-                incoming.RevokedAt = t.RevokedAt;
-                incoming.RevocationReason = t.RevocationReason;
-            });
-
-        failingUow
-            .Setup(x => x.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        failingUow
-            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new DbUpdateException("Simulated failure"));
-
-        failingUow
-            .Setup(x => x.RollbackTransactionAsync(It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        var handler = new RefreshTokenCommand.Handler(
-            _identityService.Object,
-            failingUow.Object,
-            _jwtGenerator.Object,
-            _refreshTokenService.Object,
-            Mock.Of<ILogger<RefreshTokenCommand.Handler>>());
-
-        await Assert.ThrowsAsync<DbUpdateException>(async () =>
-            await handler.Handle(CreateCommand(), default));
-
-        failingUow.Verify(
-            x => x.RollbackTransactionAsync(It.IsAny<CancellationToken>()),
-            Times.Once);
+        var storedToken = await Context.RefreshTokens
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == incoming.Id);
+        Assert.Equal("Concurrent refresh", storedToken.RevocationReason);
     }
 }

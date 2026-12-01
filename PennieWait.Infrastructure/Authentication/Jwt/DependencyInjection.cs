@@ -31,6 +31,12 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException(
                 "JWT configuration is missing.");
 
+        if (jwtSettings.AccessTokenExpiryMinutes is < 1 or > 15)
+        {
+            throw new InvalidOperationException(
+                "JWT access-token expiry must be between 1 and 15 minutes.");
+        }
+
         // Configure Authentication
         services
             .AddAuthentication(options =>

@@ -89,11 +89,13 @@ public sealed class ChangePinCommandTests : BaseTest
     private void SetupVerifyPin(bool isValid = true)
     {
         _pinService
-            .Setup(x => x.VerifyPinAsync(
+            .Setup(x => x.VerifyPinForChangeAsync(
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(isValid);
+            .ReturnsAsync(isValid
+                ? TransactionPinVerificationResult.Verified
+                : TransactionPinVerificationResult.Invalid);
     }
 
     private void SetupChangePinSucceeds()
@@ -376,7 +378,7 @@ public sealed class ChangePinCommandTests : BaseTest
         await handler.Handle(CreateCommand(), default);
 
         _pinService.Verify(
-            x => x.VerifyPinAsync(
+            x => x.VerifyPinForChangeAsync(
                 UserPublicId,
                 CurrentPin,
                 It.IsAny<CancellationToken>()),
@@ -581,7 +583,7 @@ public sealed class ChangePinCommandTests : BaseTest
             Times.Never);
 
         _pinService.Verify(
-            x => x.VerifyPinAsync(
+            x => x.VerifyPinForChangeAsync(
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),
@@ -711,7 +713,7 @@ public sealed class ChangePinCommandTests : BaseTest
             Times.Never);
 
         _pinService.Verify(
-            x => x.VerifyPinAsync(
+            x => x.VerifyPinForChangeAsync(
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),

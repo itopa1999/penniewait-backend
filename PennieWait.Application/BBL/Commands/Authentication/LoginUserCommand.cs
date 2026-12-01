@@ -116,7 +116,7 @@ public sealed class LoginUserCommand
             {
                 op.Warning("User not found.");
                 return new BaseResult<LoginResultDto>(
-                    HttpStatusCode.BadRequest,
+                    HttpStatusCode.Unauthorized,
                     "Invalid email or password.");
             }
 
@@ -188,7 +188,7 @@ public sealed class LoginUserCommand
 
                 op.Warning($"Invalid password for user {user.PublicId}.");
                 return new BaseResult<LoginResultDto>(
-                    HttpStatusCode.BadRequest,
+                    HttpStatusCode.Unauthorized,
                     "Invalid email or password.");
             }
 
@@ -267,7 +267,8 @@ public sealed class LoginUserCommand
                         Balance = user.Balance.ToDecimal(),
                         AccessToken = accessToken,
                         RefreshToken = refreshToken,
-                        AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(15),
+                        AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(
+                            _jwtTokenGenerator.AccessTokenExpiryMinutes),
                         IsOnboardingComplete = onboarding.IsComplete,
                         OnboardingStage = onboarding.Stage,
                         OnboardingStageValue = onboarding.StageValue,

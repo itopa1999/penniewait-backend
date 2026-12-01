@@ -6,7 +6,7 @@
 
 ## 1. 🔴 Production environment
 - [ ] Production DB separate from development
-- [ ] Secrets/`.env` not committed to Git
+- [x] Secrets/`.env` not committed to Git
 - [ ] No test API keys in production
 - [ ] Paystack production keys configured
 - [ ] Flutterwave/Monnify production keys configured (if enabled)
@@ -14,7 +14,7 @@
 - [ ] CORS allows only the real frontend domain (no `AllowAnyOrigin()`, no unnecessary `AllowAnyHeader()`)
 - [ ] No hardcoded localhost URLs or dev credentials in source
 - [ ] Swagger not exposing dangerous functionality publicly
-- [ ] Server timezone explicitly configured
+- [x] Server timezone explicitly configured
 - [ ] DB connection string verified
 - [ ] Email provider production credentials verified
 - [ ] Sentry production DSN verified
@@ -24,44 +24,49 @@
   ```
 
 ## 2. 🔴 Authentication
-- [ ] Registration, login, logout
-- [ ] Refresh token and access token expiration
-- [ ] Invalid credentials, disabled account, deleted account
-- [ ] Concurrent requests during token refresh
-- [ ] Session expiration
-- [ ] Unauthorized → `401`, forbidden → `403`
-- [ ] Locked/restricted account returns correct response
-- [ ] Password change and password reset
-- [ ] PIN creation, change, verification
-- [ ] Incorrect PIN and PIN attempt limits
-- [ ] Email verification (if applicable)
-- [ ] `X-Platform: Web` header sent on every auth request that needs it
+- [x ] Registration, login, logout
+- [x ] Refresh token and access token expiration
+- [x ] Invalid credentials, disabled account, deleted account
+- [ x] Concurrent requests during token refresh
+- [x ] Session expiration
+- [x ] Unauthorized → `401`, forbidden → `403`
+- [x ] Locked/restricted account returns correct response
+- [ x] Password change and password reset
+- [ x] PIN creation, change, verification
+- [x ] Incorrect PIN and PIN attempt limits
+- [x ] Email verification (if applicable)
+- [x ] `X-Platform: Web` header sent on every auth request that needs it
+
 
 ## 3. 🔴 Cookie security
-- [ ] `HttpOnly`, `Secure`, `SameSite`, `Domain`, `Path`, expiration checked in production
-- [ ] Cross-origin auth verified in a real browser (Postman doesn't count)
-- [ ] Tested in Chrome, Edge, Safari (if supported), mobile browser
+- [x ] `HttpOnly`, `Secure`, `SameSite`, `Domain`, `Path`, expiration checked in production
+- [x ] Cross-origin auth verified in a real browser (Postman doesn't count)
+- [ x] Tested in Chrome, Edge, Safari (if supported), mobile browser
 
 ## 4. 🔴 Authorization (IDOR)
-- [ ] User A cannot access User B's wallet IDs
-- [ ] ...transaction IDs
+- [x] User A cannot access User B's wallet IDs
+- [x] ...transaction IDs
 - [ ] ...bank account IDs
-- [ ] ...scheduled wallet IDs
+- [x] ...scheduled wallet IDs
 - [ ] ...trustee/circle IDs
-- [ ] ...withdrawal IDs
+- [x] ...withdrawal IDs
 - [ ] ...payment references
-- [ ] ...profile IDs
-- [ ] Ownership enforced (e.g. `Wallet.UserId == CurrentUserId`), not just `[Authorize]`
+- [x] ...profile IDs
+- [ ] Ownership enforced (e.g. `Wallet.UserId == UserPublicId`), not just `[Authorize]`
+
+> Review update: wallet, transaction, scheduled-wallet, withdrawal-ID, and profile access checks are verified and marked above. Keep bank-account, trustee/circle, payment-reference, and general ownership unchecked: the withdrawal handler does not validate its submitted `BankAccountId`; circle contributions can be read by wallet ID without checking ownership or membership; and the anonymous payment callback exposes transaction details by reference.
 
 ## 5. 🔴 Money / wallet logic (funding)
-- [ ] Minimum and maximum amounts
+- [x] Minimum and maximum amounts
 - [ ] Decimal/rounding behavior
-- [ ] Duplicate callback handled
+- [x] Duplicate callback handled
 - [ ] Invalid and fake payment references/callbacks rejected
 - [ ] Failed, abandoned, and successful payments
 - [ ] Payment verification
 - [ ] Gateway timeout and unexpected responses
 - [ ] Same callback × 10 simultaneous requests = exactly ONE credit
+
+> Review update: funding initiation enforces ₦1,000–₦100,000,000 and rejects amounts with more than two decimal places. Webhook handlers validate signatures and use a serializable transaction plus a completed-status guard for duplicate callbacks. Other items remain unchecked: the reconciliation job can mark a provider-verified deposit completed without crediting the balance or writing a ledger entry, after which a webhook will treat it as already processed; Flutterwave overpayments credit the initiated amount but record/notify the webhook amount; webhooks do not bind the transaction to its recorded provider/type; Monnify has a webhook handler but no controller route; and gateway initialization exceptions and ten-way concurrent callbacks lack adequate coverage.
 
 ## 6. 🔴 Scheduled releases
 - [ ] Releases on correct date and time
