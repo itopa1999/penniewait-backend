@@ -19,14 +19,16 @@ public sealed class RegisterCommandTests : BaseTest
     private const string Email = "lucky@penniewait.app";
     private const string Phone = "08050000000";
     private const string NormalizedPhone = "+2348050000000";
+    private const string Bvn = "12345678901";
     private const string Password = "ValidPass123!";
     private const string GeneratedOtp = "123456";
-    private const string NewUserPublicId = "user_new_reg";
     private const long NewUserId = 100;
 
     private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<IOtpService> _otpService = new();
     private readonly Mock<INotificationQueue> _notifications = new();
+    private readonly SensitiveIdentifierHasher _hasher =
+        new(Convert.ToBase64String(new byte[32]));
 
     private RegisterCommand.Handler CreateHandler()
     {
@@ -35,6 +37,7 @@ public sealed class RegisterCommandTests : BaseTest
             UnitOfWork,
             _otpService.Object,
             _notifications.Object,
+            _hasher,
             Mock.Of<ILogger<RegisterCommand.Handler>>());
     }
 
@@ -43,7 +46,8 @@ public sealed class RegisterCommandTests : BaseTest
         string lastName = LastName,
         string email = Email,
         string phone = Phone,
-        string password = Password)
+        string password = Password,
+        string bvn = Bvn)
     {
         return new RegisterCommand.Command
         {
@@ -52,43 +56,40 @@ public sealed class RegisterCommandTests : BaseTest
             Email = email,
             PhoneNumber = phone,
             Password = password,
+            Bvn = bvn,
         };
     }
 
-    private void SetupEmailNotExists(bool exists = false)
+    private async Task SeedExistingUserAsync(
+        string email = "existing@penniewait.app",
+        string phone = "+2348010000000",
+        string bvn = "10987654321")
     {
-        _identityService
-            .Setup(x => x.EmailExistsAsync(
-                It.IsAny<string>(),
-                It.IsAny<long?>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(exists);
+        await UnitOfWork.AddAsync(new User
+        {
+            UserId = 500,
+            PublicId = "existing_user",
+            Email = email,
+            PhoneNumber = phone,
+            FirstName = "Existing",
+            LastName = "User",
+            BvnHash = _hasher.Hash(
+                bvn,
+                SecuritySaltPurpose.BvnVerification.ToString()),
+        });
+        await UnitOfWork.SaveChangesAsync();
+        UnitOfWork.ResetCounts();
     }
 
-    private void SetupPhoneNotExists(bool exists = false)
-    {
-        _identityService
-            .Setup(x => x.PhoneExistsAsync(
-                It.IsAny<string>(),
-                It.IsAny<long?>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(exists);
-    }
-
-    private void SetupUserCreationSucceeds(
-        string publicId = NewUserPublicId,
-        long userId = NewUserId)
+    private void SetupUserCreationSucceeds(long userId = NewUserId)
     {
         _identityService
             .Setup(x => x.CreateUserAsync(
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((true, string.Empty, publicId, userId));
+            .ReturnsAsync((true, string.Empty, userId));
     }
 
     private void SetupUserCreationFails(string error = "Password too weak")
@@ -98,11 +99,8 @@ public sealed class RegisterCommandTests : BaseTest
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((false, error, string.Empty, 0L));
+            .ReturnsAsync((false, error, 0L));
     }
 
     private void SetupRoleAssignmentSucceeds()
@@ -133,8 +131,6 @@ public sealed class RegisterCommandTests : BaseTest
 
     private void SetupHappyPath()
     {
-        SetupEmailNotExists();
-        SetupPhoneNotExists();
         SetupUserCreationSucceeds();
         SetupRoleAssignmentSucceeds();
         SetupOtpGeneration();
@@ -166,7 +162,7 @@ public sealed class RegisterCommandTests : BaseTest
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.NotNull(result.Data);
-        Assert.Equal(NewUserPublicId, result.Data!.UserPublicId);
+        Assert.Equal(NewUserId.ToString("D4"), result.Data!.UserPublicId);
         Assert.Equal(Email, result.Data.Email);
         Assert.Equal("Lucky Starboy", result.Data.FullName);
     }
@@ -185,12 +181,9 @@ public sealed class RegisterCommandTests : BaseTest
 
         _identityService.Verify(
             x => x.CreateUserAsync(
-                "Lucky",
-                "Starboy",
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
+                Email,
+                NormalizedPhone,
+                Password,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -205,7 +198,7 @@ public sealed class RegisterCommandTests : BaseTest
 
         var otp = await Context.OtpVerifications
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.UserPublicId == NewUserPublicId);
+            .FirstOrDefaultAsync(x => x.UserPublicId == NewUserId.ToString("D4"));
 
         Assert.NotNull(otp);
         Assert.Equal(GeneratedOtp, otp!.OtpCode);
@@ -277,30 +270,29 @@ public sealed class RegisterCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WithExistingEmail_ReturnsBadRequest()
+    public async Task Handle_WithExistingEmail_ReturnsConflict()
     {
-        SetupEmailNotExists(exists: true);
+        await SeedExistingUserAsync(email: Email);
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(System.Net.HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, result.StatusCode);
         Assert.Equal("Email is already in use.", result.Message);
         Assert.Equal(0, UnitOfWork.BeginCount);
     }
 
     [Fact]
-    public async Task Handle_WithExistingPhone_ReturnsBadRequest()
+    public async Task Handle_WithExistingPhone_ReturnsConflict()
     {
-        SetupEmailNotExists();
-        SetupPhoneNotExists(exists: true);
+        await SeedExistingUserAsync(phone: NormalizedPhone);
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(System.Net.HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, result.StatusCode);
         Assert.Equal("Phone number is already in use.", result.Message);
         Assert.Equal(0, UnitOfWork.BeginCount);
     }
@@ -308,8 +300,6 @@ public sealed class RegisterCommandTests : BaseTest
     [Fact]
     public async Task Handle_WhenUserCreationFails_ReturnsBadRequest()
     {
-        SetupEmailNotExists();
-        SetupPhoneNotExists();
         SetupUserCreationFails("Password does not meet requirements");
 
         var handler = CreateHandler();
@@ -326,8 +316,6 @@ public sealed class RegisterCommandTests : BaseTest
     [Fact]
     public async Task Handle_WhenRoleAssignmentFails_ReturnsBadRequest()
     {
-        SetupEmailNotExists();
-        SetupPhoneNotExists();
         SetupUserCreationSucceeds();
         SetupRoleAssignmentFails("Role assignment failed");
 

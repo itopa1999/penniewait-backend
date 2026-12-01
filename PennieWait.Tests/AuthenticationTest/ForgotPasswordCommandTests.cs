@@ -2,12 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.Authentication;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Application.Interfaces.Security;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
-using PennieWait.Domain.ValueObjects;
 using PennieWait.Shared.Common;
 using PennieWait.Shared.Constants;
 using Xunit;
@@ -16,19 +14,16 @@ namespace PennieWait.Tests.AuthenticationTest;
 public sealed class ForgotPasswordCommandTests : BaseTest
 {
     private const string UserPublicId = "user_forgotpass_test";
-    private const long UserId = 42;
     private const string UserEmail = "user@penniewait.app";
     private const string UserPhone = "08050000000";
     private const string GeneratedOtp = "123456";
 
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<IOtpService> _otpService = new();
     private readonly Mock<INotificationQueue> _notifications = new();
 
     private ForgotPasswordCommand.Handler CreateHandler()
     {
         return new ForgotPasswordCommand.Handler(
-            _identityService.Object,
             UnitOfWork,
             _otpService.Object,
             _notifications.Object,
@@ -44,49 +39,29 @@ public sealed class ForgotPasswordCommandTests : BaseTest
     }
 
     private void SetupUserExists(
-        long userId = UserId,
         string publicId = UserPublicId,
         string? email = UserEmail,
         string? phone = UserPhone)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                "Lucky",
-                null,
-                "Starboy",
-                email,
-                phone,
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
-    }
-
-    private void SetupUserNotFound()
-    {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        Context.UserDetails.Add(new User
+        {
+            UserId = 42,
+            PublicId = publicId,
+            Email = email ?? string.Empty,
+            PhoneNumber = phone ?? string.Empty,
+            FirstName = "Lucky",
+            LastName = "Starboy",
+            OnboardingStage = OnboardingStage.Completed,
+        });
+        Context.SaveChanges();
     }
 
     private void SetupAccountVerified(bool verified = true)
     {
-        _identityService
-            .Setup(x => x.IsAccountVerifiedAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(verified);
+        var user = Context.UserDetails.Single(x => x.PublicId == UserPublicId);
+        user.EmailConfirmed = verified;
+        user.PhoneNumberConfirmed = verified;
+        Context.SaveChanges();
     }
 
     private void SetupOtpGeneration(string otp = GeneratedOtp)
@@ -202,8 +177,6 @@ public sealed class ForgotPasswordCommandTests : BaseTest
     [Fact]
     public async Task Handle_WithUnknownUser_ReturnsOkWithNeutralMessage()
     {
-        SetupUserNotFound();
-
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 
@@ -216,8 +189,6 @@ public sealed class ForgotPasswordCommandTests : BaseTest
     [Fact]
     public async Task Handle_WithUnknownUser_DoesNotQueueOtp()
     {
-        SetupUserNotFound();
-
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
@@ -232,8 +203,6 @@ public sealed class ForgotPasswordCommandTests : BaseTest
     [Fact]
     public async Task Handle_WithUnknownUser_DoesNotCreateOtpRecord()
     {
-        SetupUserNotFound();
-
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 

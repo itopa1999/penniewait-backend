@@ -9,6 +9,7 @@ using PennieWait.Application.Interfaces.Payment;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Domain.ValueObjects;
+using PennieWait.Application.Extensions;
 using Xunit;
 
 namespace PennieWait.Tests.BankAccountTest;
@@ -25,21 +26,18 @@ public sealed class AddBankAccountTests : BaseTestWithPinChallenge
 
     private readonly Mock<IPaystackService> _paystack = new();
     private readonly Mock<INotificationQueue> _notifications = new();
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<ICacheService> _cacheService = new();
-
-    public AddBankAccountTests()
-    {
-        SetupPermissions();
-    }
+    private bool _userMissing;
 
     private AddBankAccount.Handler CreateHandler()
     {
+        if (!_userMissing && !Context.Set<User>().Any(x => x.PublicId == UserPublicId))
+            DomainUserTestHelper.Ensure(Context, UserPublicId);
+
         return new AddBankAccount.Handler(
             UnitOfWork,
             _paystack.Object,
             _notifications.Object,
-            _identityService.Object,
             PinChallenge.Object,
             _cacheService.Object,
             Mock.Of<ILogger<AddBankAccount.Handler>>());
@@ -68,33 +66,23 @@ public sealed class AddBankAccountTests : BaseTestWithPinChallenge
         string statusDescription = "Your account is in good standing and fully operational.",
         string? restrictionReason = null)
     {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserPermissionsDto(
-                UserPublicId,
-                UserAccountStatus.Active,
-                statusLabel,
-                statusDescription,
-                true,
-                true,
-                canPerformSensitiveOperations,
-                true,
-                true,
-                restrictionReason,
-                null,
-                null,
-                null));
+        _ = statusLabel;
+        _ = statusDescription;
+        var user = DomainUserTestHelper.Ensure(
+            Context,
+            UserPublicId,
+            canPerformSensitiveOperations
+                ? UserAccountStatus.Active
+                : UserAccountStatus.Restricted);
+        if (Enum.TryParse<AccountRestrictionReason>(restrictionReason, out var reason))
+            user.RestrictionReason = reason;
+        Context.SaveChanges();
     }
 
     private void SetupPermissionsNull()
     {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserPermissionsDto?)null);
+        _userMissing = true;
+        DomainUserTestHelper.MarkMissing(Context, UserPublicId);
     }
 
     private async Task<Bank> SeedBankAsync(
@@ -450,11 +438,6 @@ public sealed class AddBankAccountTests : BaseTestWithPinChallenge
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal("User identity is required.", result.Message);
 
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
@@ -466,8 +449,8 @@ public sealed class AddBankAccountTests : BaseTestWithPinChallenge
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(System.Net.HttpStatusCode.InternalServerError, result.StatusCode);
-        Assert.Contains("couldn't verify", result.Message.ToLowerInvariant());
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, result.StatusCode);
+        Assert.Equal("User not found.", result.Message);
     }
 
     [Fact]
@@ -529,10 +512,7 @@ public sealed class AddBankAccountTests : BaseTestWithPinChallenge
     [Fact]
     public async Task Handle_WhenSensitiveOperationsBlocked_ReturnsLocked()
     {
-        SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusLabel: "Restricted",
-            statusDescription: "Some features are temporarily limited. Existing wallets and releases continue normally.");
+        SetupPermissions(canPerformSensitiveOperations: false);
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
@@ -547,31 +527,27 @@ public sealed class AddBankAccountTests : BaseTestWithPinChallenge
     [Fact]
     public async Task Handle_WhenSensitiveOperationsBlocked_UsesFallbackMessageWhenDescriptionEmpty()
     {
-        SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusDescription: string.Empty);
+        SetupPermissions(canPerformSensitiveOperations: false);
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(System.Net.HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Equal("Some features are temporarily limited. Existing wallets and releases continue normally.", result.Message);
     }
 
     [Fact]
     public async Task Handle_WhenSensitiveOperationsBlocked_UsesFallbackMessageWhenDescriptionWhitespace()
     {
-        SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusDescription: "   ");
+        SetupPermissions(canPerformSensitiveOperations: false);
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(System.Net.HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Equal("Some features are temporarily limited. Existing wallets and releases continue normally.", result.Message);
     }
 
     [Fact]
@@ -654,12 +630,6 @@ public sealed class AddBankAccountTests : BaseTestWithPinChallenge
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.True(result.IsSuccess);
-
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()),
-            Times.Once);
 
         _paystack.Verify(
             x => x.ResolveBankAccountAsync(

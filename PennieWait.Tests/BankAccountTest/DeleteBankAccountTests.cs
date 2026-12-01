@@ -33,7 +33,6 @@ public sealed class DeleteBankAccountTests : BaseTestWithPinChallenge
         return new DeleteBankAccount.Handler(
             UnitOfWork,
             _notifications.Object,
-            _identityService.Object,
             PinChallenge.Object,
             _cacheService.Object,
             Mock.Of<ILogger<DeleteBankAccount.Handler>>());

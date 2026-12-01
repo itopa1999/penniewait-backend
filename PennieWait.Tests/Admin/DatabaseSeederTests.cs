@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using PennieWait.Application.Interfaces.Caching;
@@ -20,7 +22,7 @@ public sealed class DatabaseSeederTests : BaseTest
 
     private (
         DatabaseSeeder Seeder,
-        UserManager<User> UserManager,
+        UserManager<ApplicationUser> UserManager,
         RoleManager<IdentityRole<long>> RoleManager)
         BuildSeeder()
     {
@@ -29,7 +31,7 @@ public sealed class DatabaseSeederTests : BaseTest
         services.AddScoped<ApplicationDbContext>(_ => Context);
 
         services
-            .AddIdentityCore<User>(options =>
+            .AddIdentityCore<ApplicationUser>(options =>
             {
                 options.Password.RequiredLength = 1;
                 options.Password.RequireDigit = false;
@@ -46,15 +48,30 @@ public sealed class DatabaseSeederTests : BaseTest
         var scope = provider.CreateScope();
 
         var userManager = scope.ServiceProvider
-            .GetRequiredService<UserManager<User>>();
+            .GetRequiredService<UserManager<ApplicationUser>>();
 
         var roleManager = scope.ServiceProvider
             .GetRequiredService<RoleManager<IdentityRole<long>>>();
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Seed:SuperAdmin:Email"] = "admin@penniewait.com",
+                ["Seed:SuperAdmin:FirstName"] = "PennieWait",
+                ["Seed:SuperAdmin:LastName"] = "Admin",
+                ["Seed:SuperAdmin:Password"] = "AdminPass123!",
+                ["Seed:SuperAdmin:PhoneNumber"] = "+234800000001",
+            })
+            .Build();
+        var environment = Mock.Of<IHostEnvironment>(x =>
+            x.EnvironmentName == Environments.Development);
 
         var seeder = new DatabaseSeeder(
             Context,
             userManager,
             roleManager,
+            configuration,
+            environment,
             _bankService.Object,
             _cacheService.Object,
             NullLogger<DatabaseSeeder>.Instance);
@@ -181,9 +198,10 @@ public sealed class DatabaseSeederTests : BaseTest
 
         Assert.NotNull(admin);
         Assert.Equal("admin@penniewait.com", admin!.Email);
-        Assert.Equal("PennieWaitAdmin1", admin.PublicId);
-        Assert.Equal("PennieWait", admin.FirstName);
-        Assert.Equal("Admin", admin.LastName);
+        var details = await Context.UserDetails.SingleAsync(x => x.UserId == admin.Id);
+        Assert.Equal("AD000001", details.PublicId);
+        Assert.Equal("PennieWait", details.FirstName);
+        Assert.Equal("Admin", details.LastName);
     }
 
     [Fact]
@@ -201,7 +219,7 @@ public sealed class DatabaseSeederTests : BaseTest
     }
 
     [Fact]
-    public async Task SeedAsync_AdminHasNoPasswordHash()
+    public async Task SeedAsync_AdminHasConfiguredPassword()
     {
         var (seeder, userManager, _) = BuildSeeder();
 
@@ -209,7 +227,7 @@ public sealed class DatabaseSeederTests : BaseTest
 
         var admin = await userManager.FindByEmailAsync("admin@penniewait.com");
 
-        Assert.True(string.IsNullOrEmpty(admin!.PasswordHash));
+        Assert.True(await userManager.CheckPasswordAsync(admin!, "AdminPass123!"));
     }
 
     [Fact]
@@ -234,7 +252,8 @@ public sealed class DatabaseSeederTests : BaseTest
 
         var admin = await userManager.FindByEmailAsync("admin@penniewait.com");
 
-        Assert.Equal(0m, admin!.Balance.ToDecimal());
+        var details = await Context.UserDetails.SingleAsync(x => x.UserId == admin!.Id);
+        Assert.Equal(0m, details.Balance.ToDecimal());
     }
 
     [Fact]
@@ -247,12 +266,12 @@ public sealed class DatabaseSeederTests : BaseTest
 
         await seeder.SeedAsync();
 
-        var usersWithEmail = await Context.Users
+        var usersWithEmail = await Context.UserDetails
             .Where(u => u.Email == "admin@penniewait.com")
             .ToListAsync();
 
         Assert.Single(usersWithEmail);
-        Assert.Equal(firstAdmin!.Id, usersWithEmail[0].Id);
+        Assert.Equal(firstAdmin!.Id, usersWithEmail[0].UserId);
     }
 
     [Fact]

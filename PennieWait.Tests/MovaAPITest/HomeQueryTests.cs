@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using PennieWait.Application.BBL.PennieWaitAPIs;
+using PennieWait.Application.Extensions;
 using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Domain.Entities;

@@ -116,7 +116,7 @@ public sealed class FlutterwaveWebHookCommandTests : BaseTest
     {
         _identityService
             .Setup(x => x.CreditBalanceAsync(
-                It.IsAny<string>(),
+                It.IsAny<User>(),
                 It.IsAny<decimal>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(success);
@@ -420,7 +420,7 @@ public sealed class FlutterwaveWebHookCommandTests : BaseTest
 
         _identityService.Verify(
             x => x.CreditBalanceAsync(
-                It.IsAny<string>(),
+                It.IsAny<User>(),
                 It.IsAny<decimal>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
@@ -455,7 +455,7 @@ public sealed class FlutterwaveWebHookCommandTests : BaseTest
 
         _identityService.Verify(
             x => x.CreditBalanceAsync(
-                It.IsAny<string>(),
+                It.IsAny<User>(),
                 It.IsAny<decimal>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);

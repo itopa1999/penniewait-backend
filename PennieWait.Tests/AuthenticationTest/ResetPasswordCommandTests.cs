@@ -42,37 +42,22 @@ public sealed class ResetPasswordCommandTests : BaseTest
         string publicId = UserPublicId,
         string? email = UserEmail)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                "Lucky",
-                null,
-                "Starboy",
-                email,
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = email ?? string.Empty,
+            PhoneNumber = "08050000000",
+            FirstName = "Lucky",
+            LastName = "Starboy",
+        });
+        Context.SaveChanges();
+        UnitOfWork.ResetCounts();
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        Assert.Empty(Context.UserDetails);
     }
 
     private void SetupResetSucceeds()

@@ -3,13 +3,12 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.Admin;
 using PennieWait.Application.Interfaces.Identity;
-using PennieWait.Domain.Enums;
-using PennieWait.Domain.ValueObjects;
+using PennieWait.Domain.Entities;
 using PennieWait.Shared.Constants;
 using Xunit;
 namespace PennieWait.Tests.Admin;
 
-public sealed class AddUserToRoleCommandTests
+public sealed class AddUserToRoleCommandTests : BaseTest
 {
     private const long UserId = 42;
     private const string UserPublicId = "0001";
@@ -20,29 +19,8 @@ public sealed class AddUserToRoleCommandTests
     {
         return new AddUserToRoleCommand.Handler(
             _identityService.Object,
+            UnitOfWork,
             Mock.Of<ILogger<AddUserToRoleCommand.Handler>>());
-    }
-
-    private static UserIdentityDto BuildUser(long id = UserId, string publicId = UserPublicId)
-    {
-        return new UserIdentityDto(
-            id,
-            publicId,
-            "Salawu",
-            "Other",
-            "Lucky",
-            "user@example.com",
-            "+2348000000000",
-            "https://example.com/avatar.png",
-            Money.FromNaira(0),
-            OnboardingStage.Completed,
-            string.Empty,
-            true,
-            true,
-            true,
-            true,
-            string.Empty,
-            DateTimeOffset.UtcNow);
     }
 
     private static AddUserToRoleCommand.Command CreateCommand(
@@ -56,13 +34,19 @@ public sealed class AddUserToRoleCommandTests
         };
     }
 
-    private void SetupUserExists(UserIdentityDto? user = null)
+    private void SetupUserExists(long userId = UserId, string publicId = UserPublicId)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(user ?? BuildUser());
+        Context.UserDetails.Add(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = $"{publicId}@example.com",
+            PhoneNumber = "+2348000000000",
+            FirstName = "Lucky",
+            LastName = "Starboy",
+        });
+        Context.SaveChanges();
+        UnitOfWork.ResetCounts();
     }
 
     private void SetupRoles(params string[] roles)
@@ -214,12 +198,6 @@ public sealed class AddUserToRoleCommandTests
         await handler.Handle(CreateCommand(role: "Wizard"), default);
 
         _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-
-        _identityService.Verify(
             x => x.AddToRoleAsync(
                 It.IsAny<long>(),
                 It.IsAny<string>(),
@@ -234,12 +212,6 @@ public sealed class AddUserToRoleCommandTests
     [Fact]
     public async Task Handle_WhenUserNotFound_ReturnsNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
-
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 
@@ -250,12 +222,6 @@ public sealed class AddUserToRoleCommandTests
     [Fact]
     public async Task Handle_WhenUserNotFound_DoesNotAddRole()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
-
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
@@ -406,12 +372,7 @@ public sealed class AddUserToRoleCommandTests
     [Fact]
     public async Task Handle_PassesInternalUserIdToAddToRole()
     {
-        var user = BuildUser(id: 999, publicId: UserPublicId);
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(user);
+        SetupUserExists(userId: 999);
 
         _identityService
             .Setup(x => x.GetRolesAsync(999, It.IsAny<CancellationToken>()))

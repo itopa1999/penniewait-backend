@@ -6,6 +6,7 @@ using PennieWait.Application.Behaviors;
 using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Application.Interfaces.Security;
+using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Domain.ValueObjects;
 namespace PennieWait.Tests.TransactionPinTest;
@@ -26,7 +27,7 @@ public sealed class VerifyPinCommandTests : BaseTest
     {
         return new VerifyPinCommand.Handler(
             _pinService.Object,
-            _identityService.Object,
+            UnitOfWork,
             _notificationQueue.Object,
             Mock.Of<ILogger<VerifyPinCommand.Handler>>());
     }
@@ -48,37 +49,20 @@ public sealed class VerifyPinCommandTests : BaseTest
         long userId = UserId,
         string publicId = UserPublicId)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                UserFirstName,
-                null,
-                "Starboy",
-                UserEmail,
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            PublicId = publicId,
+            Email = UserEmail,
+            FirstName = UserFirstName,
+            LastName = "Starboy",
+            PhoneNumber = "08050000000",
+        });
+        Context.SaveChanges();
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        // An absent Domain User is the current handler's not-found case.
     }
 
     private void SetupHasPin(bool hasPin = true)
@@ -125,11 +109,6 @@ public sealed class VerifyPinCommandTests : BaseTest
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal("UserPublicId is required.", result.Message);
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
@@ -525,10 +504,5 @@ public sealed class VerifyPinCommandTests : BaseTest
             CreateCommand(pinChallengeType: (PinChallengeType)0),
             default);
 
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 }

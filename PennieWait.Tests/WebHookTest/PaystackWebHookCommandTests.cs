@@ -113,7 +113,7 @@ public sealed class PaystackWebHookCommandTests : BaseTest
     {
         _identityService
             .Setup(x => x.CreditBalanceAsync(
-                It.IsAny<string>(),
+                It.IsAny<User>(),
                 It.IsAny<decimal>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(success);
@@ -125,37 +125,17 @@ public sealed class PaystackWebHookCommandTests : BaseTest
         string email = UserEmail,
         string firstName = UserFirstName)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                firstName,
-                null,
-                "Starboy",
-                email,
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
-    }
-
-    private void SetupUserNotFound()
-    {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        Context.UserDetails.Add(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = email,
+            PhoneNumber = "08050000000",
+            FirstName = firstName,
+            LastName = "Starboy",
+            OnboardingStage = OnboardingStage.Completed,
+        });
+        Context.SaveChanges();
     }
 
     // ---------------------------------------------------------
@@ -445,7 +425,7 @@ public sealed class PaystackWebHookCommandTests : BaseTest
 
         _identityService.Verify(
             x => x.CreditBalanceAsync(
-                It.IsAny<string>(),
+                It.IsAny<User>(),
                 It.IsAny<decimal>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
@@ -480,7 +460,7 @@ public sealed class PaystackWebHookCommandTests : BaseTest
 
         _identityService.Verify(
             x => x.CreditBalanceAsync(
-                It.IsAny<string>(),
+                It.IsAny<User>(),
                 It.IsAny<decimal>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
@@ -522,7 +502,7 @@ public sealed class PaystackWebHookCommandTests : BaseTest
 
         _identityService.Verify(
             x => x.CreditBalanceAsync(
-                UserPublicId,
+                It.Is<User>(user => user.PublicId == UserPublicId),
                 Amount,
                 It.IsAny<CancellationToken>()),
             Times.Once);
@@ -599,7 +579,7 @@ public sealed class PaystackWebHookCommandTests : BaseTest
         // webhookData.Amount = 500_000 kobo → 5,000.00 NGN
         _identityService.Verify(
             x => x.CreditBalanceAsync(
-                UserPublicId,
+                It.Is<User>(user => user.PublicId == UserPublicId),
                 5000m,
                 It.IsAny<CancellationToken>()),
             Times.Once);

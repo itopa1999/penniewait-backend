@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Moq;
 using PennieWait.Application.Behaviors;
 using PennieWait.Application.Interfaces.Security;
+using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Infrastructure.Identity;
 using PennieWait.Infrastructure.Security;
@@ -67,19 +68,10 @@ public sealed class TransactionPinServiceTests : BaseTest
     [Fact]
     public async Task VerifyPinWithStatusAsync_WarnsOnThirdAndLocksOnFourthFailure()
     {
-        var user = new User
-        {
-            UserName = "pin-lockout@example.com",
-            NormalizedUserName = "PIN-LOCKOUT@EXAMPLE.COM",
-            Email = "pin-lockout@example.com",
-            NormalizedEmail = "PIN-LOCKOUT@EXAMPLE.COM",
-            PublicId = UserPublicId,
-            FirstName = "Pin",
-            LastName = "Lockout",
-            TransactionPinHash = _hashedCorrectPin // <-- Use the real hash
-        };
-
-        Context.Users.Add(user);
+        var user = await SeedUserAsync(UserPublicId, "pin-lockout@example.com");
+        user.FirstName = "Pin";
+        user.LastName = "Lockout";
+        user.TransactionPinHash = _hashedCorrectPin;
         await Context.SaveChangesAsync();
 
         var attemptStore = new InMemoryPinAttemptStore();
@@ -130,19 +122,10 @@ public sealed class TransactionPinServiceTests : BaseTest
     [Fact]
     public async Task VerifyPinWithStatusAsync_ClearsFailuresAfterSuccessfulVerification()
     {
-        var user = new User
-        {
-            UserName = "pin-reset@example.com",
-            NormalizedUserName = "PIN-RESET@EXAMPLE.COM",
-            Email = "pin-reset@example.com",
-            NormalizedEmail = "PIN-RESET@EXAMPLE.COM",
-            PublicId = UserPublicId,
-            FirstName = "Pin",
-            LastName = "Reset",
-            TransactionPinHash = _hashedCorrectPin
-        };
-
-        Context.Users.Add(user);
+        var user = await SeedUserAsync(UserPublicId, "pin-reset@example.com");
+        user.FirstName = "Pin";
+        user.LastName = "Reset";
+        user.TransactionPinHash = _hashedCorrectPin;
         await Context.SaveChangesAsync();
 
         var attemptStore = new InMemoryPinAttemptStore();
@@ -168,7 +151,7 @@ public sealed class TransactionPinServiceTests : BaseTest
         firstUser.TransactionPinHash = _hashedCorrectPin;
         secondUser.TransactionPinHash = _hashedCorrectPin;
         
-        Context.Users.AddRange(firstUser, secondUser);
+        Context.UserDetails.AddRange(firstUser, secondUser);
         await Context.SaveChangesAsync();
 
         var attemptStore = new InMemoryPinAttemptStore();
@@ -197,7 +180,7 @@ public sealed class TransactionPinServiceTests : BaseTest
         var user = CreateUser(UserPublicId, "concurrent-pin-user@example.com");
         user.TransactionPinHash = _hashedCorrectPin;
         
-        Context.Users.Add(user);
+        Context.UserDetails.Add(user);
         await Context.SaveChangesAsync();
 
         var attemptStore = new InMemoryPinAttemptStore
@@ -220,7 +203,7 @@ public sealed class TransactionPinServiceTests : BaseTest
         var user = CreateUser(UserPublicId, "challenge-fail@example.com");
         user.TransactionPinHash = _hashedCorrectPin;
         
-        Context.Users.Add(user);
+        Context.UserDetails.Add(user);
         await Context.SaveChangesAsync();
 
         var attemptStore = new InMemoryPinAttemptStore();
@@ -250,7 +233,7 @@ public sealed class TransactionPinServiceTests : BaseTest
         var user = CreateUser(UserPublicId, "challenge-forward@example.com");
         user.TransactionPinHash = _hashedCorrectPin;
         
-        Context.Users.Add(user);
+        Context.UserDetails.Add(user);
         await Context.SaveChangesAsync();
 
         var attemptStore = new InMemoryPinAttemptStore();
@@ -293,10 +276,7 @@ public sealed class TransactionPinServiceTests : BaseTest
     private static User CreateUser(string publicId, string email) =>
         new()
         {
-            UserName = email,
-            NormalizedUserName = email.ToUpperInvariant(),
             Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
             PublicId = publicId,
             FirstName = "Pin",
             LastName = "User"

@@ -3,11 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.Authentication;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Security;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
-using PennieWait.Domain.ValueObjects;
 using PennieWait.Shared.Constants;
 using Xunit;
 
@@ -18,7 +16,6 @@ public sealed class VerifyPasswordTokenCommandTests : BaseTest
     private const string UserPublicId = "user_verify_token_test";
     private const long UserId = 42;
 
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<IOtpService> _otpService = new();
 
     public VerifyPasswordTokenCommandTests()
@@ -32,7 +29,6 @@ public sealed class VerifyPasswordTokenCommandTests : BaseTest
     {
         return new VerifyPasswordTokenCommand.Handler(
             UnitOfWork,
-            _identityService.Object,
             _otpService.Object,
             Mock.Of<ILogger<VerifyPasswordTokenCommand.Handler>>());
     }
@@ -52,37 +48,17 @@ public sealed class VerifyPasswordTokenCommandTests : BaseTest
         long userId = UserId,
         string publicId = UserPublicId)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                "Lucky",
-                null,
-                "Starboy",
-                "user@penniewait.app",
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
-    }
-
-    private void SetupUserNotFound()
-    {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        Context.UserDetails.Add(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = "user@penniewait.app",
+            PhoneNumber = "08050000000",
+            FirstName = "Lucky",
+            LastName = "Starboy",
+            OnboardingStage = OnboardingStage.Completed,
+        });
+        Context.SaveChanges();
     }
 
     private async Task<OtpVerification> SeedOtpAsync(
@@ -125,11 +101,7 @@ public sealed class VerifyPasswordTokenCommandTests : BaseTest
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal(0, UnitOfWork.BeginCount);
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.Equal(0, UnitOfWork.BeginCount);
     }
 
     [Fact]
@@ -178,8 +150,6 @@ public sealed class VerifyPasswordTokenCommandTests : BaseTest
     [Fact]
     public async Task Handle_WithUnknownUser_ReturnsBadRequest()
     {
-        SetupUserNotFound();
-
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 

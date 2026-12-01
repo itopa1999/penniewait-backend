@@ -18,36 +18,21 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
     private const string OtherUserPublicId = "withdrawal-other";
     private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<INotificationQueue> _notifications = new();
+    private UserAccountStatus _accountStatus = UserAccountStatus.Active;
 
-    public WithdrawalCommandTests()
+    private void SetupUserExists()
     {
-        SetupPermissions();
-    }
-
-    private void SetupUserExists(string publicId = OwnerPublicId)
-    {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                publicId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                1,
-                publicId,
-                "PennieWait",
-                null,
-                "User",
-                "penniewait@example.com",
-                "08031234567",
-                null,
-                Money.FromNaira(0m),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            UserId = 1,
+            PublicId = OwnerPublicId,
+            Email = "penniewait@example.com",
+            PhoneNumber = "08031234567",
+            FirstName = "PennieWait",
+            LastName = "User",
+            AccountStatus = _accountStatus,
+        });
+        Context.SaveChanges();
     }
 
     [Fact]
@@ -235,19 +220,13 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
 
-        _identityService.Verify(
-            service => service.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_ReturnsInternalServerError()
+    public async Task Handle_WhenUserIsMissing_ReturnsUnauthorized()
     {
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
-        SetupPermissionsNull();
-        var handler = CreateHandler(withdrawalsEnabled: true);
+        var handler = CreateHandler(withdrawalsEnabled: true, seedUser: false);
 
         var result = await handler.Handle(
             new WithdrawalCommand.Command
@@ -261,16 +240,15 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
             CancellationToken.None);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.InternalServerError, result.StatusCode);
-        Assert.Contains("couldn't verify", result.Message.ToLowerInvariant());
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
+        Assert.Equal("User not found.", result.Message);
     }
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_DoesNotDebitWallet()
+    public async Task Handle_WhenUserIsMissing_DoesNotDebitWallet()
     {
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
-        SetupPermissionsNull();
-        var handler = CreateHandler(withdrawalsEnabled: true);
+        var handler = CreateHandler(withdrawalsEnabled: true, seedUser: false);
 
         await handler.Handle(
             new WithdrawalCommand.Command
@@ -290,10 +268,9 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
     }
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_DoesNotCheckFeatureFlag()
+    public async Task Handle_WhenUserIsMissing_DoesNotCheckFeatureFlag()
     {
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
-        SetupPermissionsNull();
 
         var featureFlags = new Mock<IFeatureFlagService>();
         featureFlags
@@ -333,9 +310,7 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
     {
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
         SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusLabel: "Restricted",
-            statusDescription: "Some features are temporarily limited. Existing wallets and releases continue normally.");
+            canPerformSensitiveOperations: false);
         var handler = CreateHandler(withdrawalsEnabled: true);
 
         var result = await handler.Handle(
@@ -385,6 +360,8 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
     {
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
         SetupPermissions(canPerformSensitiveOperations: false);
+        SetupUserExists();
+        SetupUserExists();
 
         var featureFlags = new Mock<IFeatureFlagService>();
         featureFlags
@@ -420,12 +397,10 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
     }
 
     [Fact]
-    public async Task Handle_WhenSensitiveOperationsBlocked_UsesFallbackMessageWhenDescriptionEmpty()
+    public async Task Handle_WhenSuspended_ReturnsSuspendedStatusMessage()
     {
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
-        SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusDescription: string.Empty);
+        SetupUserStatus(UserAccountStatus.Suspended);
         var handler = CreateHandler(withdrawalsEnabled: true);
 
         var result = await handler.Handle(
@@ -441,16 +416,16 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Equal(
+            "Your account is suspended. Login is disabled while we review the matter.",
+            result.Message);
     }
 
     [Fact]
-    public async Task Handle_WhenSensitiveOperationsBlocked_UsesFallbackMessageWhenDescriptionWhitespace()
+    public async Task Handle_WhenDeactivated_ReturnsDeactivatedStatusMessage()
     {
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
-        SetupPermissions(
-            canPerformSensitiveOperations: false,
-            statusDescription: "   ");
+        SetupUserStatus(UserAccountStatus.Deactivated);
         var handler = CreateHandler(withdrawalsEnabled: true);
 
         var result = await handler.Handle(
@@ -466,7 +441,9 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Equal(
+            "Your account is deactivated. Contact support to reactivate it.",
+            result.Message);
     }
 
     [Fact]
@@ -495,9 +472,9 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
     [Fact]
     public async Task Handle_WhenBothPermissionsPass_ProceedsToFeatureFlagThenDebit()
     {
-        SetupUserExists(); 
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
         SetupPermissions(canPerformSensitiveOperations: true);
+        SetupUserExists();
 
         var featureFlags = new Mock<IFeatureFlagService>();
         featureFlags
@@ -528,11 +505,6 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
         Assert.True(result.IsSuccess);
         Assert.Equal(900m, wallet.AvailableAmount.ToDecimal());
 
-        _identityService.Verify(
-            service => service.GetPermissionsAsync(
-                OwnerPublicId,
-                It.IsAny<CancellationToken>()),
-            Times.Once);
         featureFlags.Verify(
             service => service.IsEnabledAsync(
                 FeatureFlagName.AllowWithdrawFunds,
@@ -540,9 +512,12 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
             Times.Once);
     }
 
-    private WithdrawalCommand.Handler CreateHandler(bool withdrawalsEnabled)
+    private WithdrawalCommand.Handler CreateHandler(
+        bool withdrawalsEnabled,
+        bool seedUser = true)
     {
-        SetupUserExists();
+        if (seedUser)
+            SetupUserExists();
         var featureFlags = new Mock<IFeatureFlagService>();
         featureFlags
             .Setup(service => service.IsEnabledAsync(
@@ -560,38 +535,16 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
     }
 
     private void SetupPermissions(
-        bool canPerformSensitiveOperations = true,
-        string statusLabel = "Active",
-        string statusDescription = "Your account is in good standing and fully operational.",
-        string? restrictionReason = null)
+        bool canPerformSensitiveOperations = true)
     {
-        _identityService
-            .Setup(service => service.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserPermissionsDto(
-                OwnerPublicId,
-                UserAccountStatus.Active,
-                statusLabel,
-                statusDescription,
-                true,
-                true,
-                canPerformSensitiveOperations,
-                true,
-                true,
-                restrictionReason,
-                null,
-                null,
-                null));
+        _accountStatus = canPerformSensitiveOperations
+            ? UserAccountStatus.Active
+            : UserAccountStatus.Restricted;
     }
 
-    private void SetupPermissionsNull()
+    private void SetupUserStatus(UserAccountStatus status)
     {
-        _identityService
-            .Setup(service => service.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserPermissionsDto?)null);
+        _accountStatus = status;
     }
 
     private void VerifyNoWithdrawalNotifications()

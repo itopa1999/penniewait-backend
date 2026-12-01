@@ -39,28 +39,17 @@ public sealed class ChangePasswordCommandTests : BaseTest
 
     private void SetupUserExists(long userId = 42, string publicId = UserPublicId)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                "Lucky",
-                null,
-                "Starboy",
-                "user@penniewait.app",
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = "user@penniewait.app",
+            PhoneNumber = "08050000000",
+            FirstName = "Lucky",
+            LastName = "Starboy",
+        });
+        Context.SaveChanges();
+        UnitOfWork.ResetCounts();
     }
 
     private void SetupChangePasswordSucceeds()
@@ -276,12 +265,6 @@ public sealed class ChangePasswordCommandTests : BaseTest
     [Fact]
     public async Task Handle_WithUnknownUser_ReturnsBadRequest()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
-
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 

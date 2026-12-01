@@ -96,37 +96,23 @@ public sealed class RefreshTokenCommandTests : BaseTest
         string? phone = UserPhone,
         string? profilePicture = null)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                "Lucky",
-                null,
-                "Starboy",
-                email,
-                phone,
-                profilePicture,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        Context.UserDetails.Add(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = email ?? string.Empty,
+            PhoneNumber = phone ?? string.Empty,
+            FirstName = "Lucky",
+            LastName = "Starboy",
+            ProfilePicture = profilePicture,
+        });
+        Context.SaveChanges();
+        UnitOfWork.ResetCounts();
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        Assert.Empty(Context.UserDetails);
     }
 
     private void SetupRoles(params string[] roles)
