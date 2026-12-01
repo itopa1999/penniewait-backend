@@ -36,6 +36,19 @@ public sealed class VerifyForgotPinOtpCommandTests : BaseTest
 
     private VerifyForgotPinOtpCommand.Handler CreateHandler()
     {
+        if (!Context.UserDetails.Any(x => x.PublicId == UserPublicId))
+        {
+            Context.UserDetails.Add(new User
+            {
+                UserId = UserId,
+                PublicId = UserPublicId,
+                Email = UserEmail,
+                FirstName = UserFirstName,
+                PhoneNumber = "08050000000",
+            });
+            Context.SaveChanges();
+        }
+
         return new VerifyForgotPinOtpCommand.Handler(
             UnitOfWork,
             _identityService.Object,
@@ -393,7 +406,7 @@ public sealed class VerifyForgotPinOtpCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WithValidRequest_PassesUserIdToCheckPassword()
+    public async Task Handle_WithValidRequest_UsesPersistedUserIdForPasswordCheck()
     {
         SetupPasswordValid();
         SetupResetPin();
@@ -405,7 +418,7 @@ public sealed class VerifyForgotPinOtpCommandTests : BaseTest
             default);
 
         _identityService.Verify(
-            x => x.CheckPasswordAsync(99, "MyPass!", It.IsAny<CancellationToken>()),
+            x => x.CheckPasswordAsync(UserId, "MyPass!", It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

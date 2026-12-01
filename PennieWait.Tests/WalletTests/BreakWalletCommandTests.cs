@@ -30,10 +30,28 @@ public sealed class BreakWalletCommandTests : BaseTest
                 It.IsAny<PinChallengeType>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((true, string.Empty));
+        _identityService
+            .Setup(x => x.CreditBalanceAsync(
+                It.IsAny<User>(),
+                It.IsAny<decimal>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
     }
 
-    private BreakWalletCommand.Handler CreateHandler()
+    private BreakWalletCommand.Handler CreateHandler(string userPublicId = UserPublicId)
     {
+        if (!Context.UserDetails.Any(x => x.PublicId == userPublicId))
+        {
+            Context.UserDetails.Add(new User
+            {
+                PublicId = userPublicId,
+                Email = UserEmail,
+                FirstName = UserFirstName,
+                PhoneNumber = userPublicId == UserPublicId ? "08050000000" : "08050000001",
+            });
+            Context.SaveChanges();
+        }
+
         return new BreakWalletCommand.Handler(
             UnitOfWork,
             Mock.Of<ILogger<BreakWalletCommand.Handler>>(),
@@ -238,7 +256,7 @@ public sealed class BreakWalletCommandTests : BaseTest
             WalletId = wallet.Id,
         };
 
-        var handler = CreateHandler();
+        var handler = CreateHandler("someone_else");
         var result = await handler.Handle(command, default);
 
         Assert.False(result.IsSuccess);

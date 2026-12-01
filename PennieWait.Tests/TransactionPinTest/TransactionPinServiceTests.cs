@@ -256,7 +256,7 @@ public sealed class TransactionPinServiceTests : BaseTest
         var user = CreateUser(UserPublicId, "no-challenge-on-fail@example.com");
         user.TransactionPinHash = _hashedCorrectPin;
         
-        Context.Users.Add(user);
+        Context.UserDetails.Add(user);
         await Context.SaveChangesAsync();
 
         var attemptStore = new InMemoryPinAttemptStore();
@@ -279,7 +279,8 @@ public sealed class TransactionPinServiceTests : BaseTest
             Email = email,
             PublicId = publicId,
             FirstName = "Pin",
-            LastName = "User"
+            LastName = "User",
+            PhoneNumber = publicId
         };
 
     private sealed class InMemoryPinAttemptStore : ITransactionPinAttemptStore

@@ -405,7 +405,7 @@ public sealed class LoginUserCommandTests : BaseTest
 
         _jwtGenerator.Verify(
             x => x.GenerateToken(
-                UserId,
+                Context.UserDetails.Single(user => user.PublicId == UserPublicId).Id,
                 UserPublicId,
                 "Lucky",
                 null,
@@ -842,17 +842,16 @@ public sealed class LoginUserCommandTests : BaseTest
 
         SetupUserExists();
         SetupBlockedByStatus(
-            UserAccountStatus.Restricted,
-            "Restricted",
+            UserAccountStatus.Suspended,
+            "Suspended",
             "Some features are temporarily limited.",
             restrictionReason: "TermsViolation",
             restrictionReasonDetails: "Three warnings in 30 days.",
             restrictionExpiresAt: expiresAt);
 
-        // Override to make sure canLogin is false to trigger the block
         SetupPermissions(BuildPermissions(
-            status: UserAccountStatus.Restricted,
-            statusLabel: "Restricted",
+            status: UserAccountStatus.Suspended,
+            statusLabel: "Suspended",
             statusDescription: "Some features are temporarily limited.",
             canLogin: false,
             restrictionReason: "TermsViolation",

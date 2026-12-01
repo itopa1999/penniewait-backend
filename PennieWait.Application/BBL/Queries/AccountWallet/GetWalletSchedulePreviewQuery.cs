@@ -124,6 +124,7 @@ public sealed class GetWalletSchedulePreviewQuery
                 .Where(x => x.WalletId == wallet.Id)
                 .Select(x => new WalletRule
                 {
+                    Id = x.Id,
                     Amount = x.Amount,
                     Frequency = x.Frequency,
                     FrequencyConfig = x.FrequencyConfig,

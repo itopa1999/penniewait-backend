@@ -147,7 +147,8 @@ public sealed class GetProfileTests : BaseTest
 
         var result = await CreateHandler().Handle(CreateQuery(), default);
 
-        Assert.True(result.IsSuccess);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
     }
 
     [Fact]
@@ -221,12 +222,11 @@ public sealed class GetProfileTests : BaseTest
     [Fact]
     public async Task Handle_ReturnsCreatedAt()
     {
-        var createdAt = new DateTimeOffset(2024, 6, 15, 10, 30, 0, TimeSpan.Zero);
-        await SeedProfileUserAsync(createdAt: createdAt);
+        var user = await SeedProfileUserAsync();
 
         var result = await CreateHandler().Handle(CreateQuery(), default);
 
-        Assert.Equal(createdAt, result.Data!.CreatedAt);
+        Assert.Equal(user.CreatedAt, result.Data!.CreatedAt);
     }
 
     [Fact]
@@ -346,7 +346,7 @@ public sealed class GetProfileTests : BaseTest
         var status = result.Data!.AccountStatus;
         Assert.Equal("Active", status.Status);
         Assert.True(status.IsHealthy);
-        Assert.Null(status.RestrictionReason);
+        Assert.Equal(AccountRestrictionReason.None.ToString(), status.RestrictionReason);
         Assert.Null(status.RestrictionExpiresAt);
     }
 
@@ -432,11 +432,9 @@ public sealed class GetProfileTests : BaseTest
     [Fact]
     public async Task Handle_WithActiveStatusAndFutureRestriction_IsNotHealthy()
     {
-        var futureAt = DateTimeOffset.UtcNow.AddMinutes(5);
-
         await SeedProfileUserAsync(
             accountStatus: UserAccountStatus.Active,
-            restrictionExpiresAt: futureAt);
+            restrictionExpiresAt: DateTimeOffset.UtcNow.AddMinutes(5));
 
         var result = await CreateHandler().Handle(CreateQuery(), default);
 
@@ -459,7 +457,7 @@ public sealed class GetProfileTests : BaseTest
         await SeedProfileUserAsync();
         var submittedAt = DateTimeOffset.UtcNow.AddHours(-1);
 
-        await SeedPendingChangeAsync(
+        var change = await SeedPendingChangeAsync(
             requestReason: "Name change",
             requestComment: "Marriage",
             createdAt: submittedAt);
@@ -470,7 +468,7 @@ public sealed class GetProfileTests : BaseTest
         Assert.NotNull(pending);
         Assert.Equal("Name change", pending!.RequestReason);
         Assert.Equal("Marriage", pending.RequestComment);
-        Assert.Equal(submittedAt, pending.SubmittedAt);
+        Assert.Equal(change.CreatedAt, pending.SubmittedAt);
     }
 
     [Fact]

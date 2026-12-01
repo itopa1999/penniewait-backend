@@ -148,7 +148,7 @@ public sealed class GetAllWalletsQueryTests : BaseTest
         var handler = CreateHandler();
         var result = await handler.Handle(CreateQuery(), default);
 
-        Assert.True(result.IsSuccess);
+        Assert.True(result.IsSuccess, result.Message);
         Assert.Empty(result.Data!.Items);
     }
 
@@ -160,7 +160,7 @@ public sealed class GetAllWalletsQueryTests : BaseTest
         var handler = CreateHandler();
         var result = await handler.Handle(CreateQuery(), default);
 
-        Assert.True(result.IsSuccess);
+        Assert.True(result.IsSuccess, result.Message);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
         Assert.NotNull(result.Data);
         Assert.Empty(result.Data!.Items);

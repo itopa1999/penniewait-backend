@@ -263,13 +263,13 @@ public sealed class ChangePasswordCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WithUnknownUser_ReturnsBadRequest()
+    public async Task Handle_WithUnknownUser_ReturnsUnauthorized()
     {
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(System.Net.HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, result.StatusCode);
         Assert.Equal("User not found.", result.Message);
         Assert.Equal(0, UnitOfWork.BeginCount);
     }

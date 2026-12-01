@@ -386,6 +386,9 @@ public sealed class RefreshTokenCommandTests : BaseTest
         failingUow
             .Setup(x => x.BeginTransactionAsync(It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        failingUow
+            .Setup(x => x.Query<User>())
+            .Returns(Context.UserDetails.AsQueryable());
 
         failingUow
             .Setup(x => x.Update(It.IsAny<RefreshToken>()))

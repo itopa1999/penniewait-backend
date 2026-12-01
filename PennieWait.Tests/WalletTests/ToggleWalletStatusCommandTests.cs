@@ -15,14 +15,17 @@ public sealed class ToggleWalletStatusCommandTests : BaseTestWithPinChallenge
 
     private readonly Mock<INotificationQueue> _notifications = new();
 
-    private ToggleWalletStatusCommand.Handler CreateHandler()
+    private ToggleWalletStatusCommand.Handler CreateHandler(string userPublicId = UserPublicId)
     {
-        if (!Context.UserDetails.Any(x => x.PublicId == UserPublicId))
+        if (!Context.UserDetails.Any(x => x.PublicId == userPublicId))
         {
             Context.UserDetails.Add(new User
             {
-                PublicId = UserPublicId,
-                Email = "toggle-test@penniewait.app",
+                PublicId = userPublicId,
+                Email = userPublicId == UserPublicId
+                    ? "toggle-test@penniewait.app"
+                    : "someone-else@penniewait.app",
+                PhoneNumber = userPublicId == UserPublicId ? "08050000000" : "08050000001",
             });
             Context.SaveChanges();
             UnitOfWork.ResetCounts();
@@ -301,7 +304,7 @@ public sealed class ToggleWalletStatusCommandTests : BaseTestWithPinChallenge
             WalletId = wallet.Id,
         };
 
-        var handler = CreateHandler();
+        var handler = CreateHandler("someone_else");
         var result = await handler.Handle(command, default);
 
         Assert.False(result.IsSuccess);

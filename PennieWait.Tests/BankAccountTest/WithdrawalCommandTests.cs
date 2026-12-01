@@ -361,7 +361,6 @@ public sealed class WithdrawalCommandTests : BaseTestWithPinChallenge
         var wallet = await SeedWalletAsync(OwnerPublicId, "Available wallet", 1_000m);
         SetupPermissions(canPerformSensitiveOperations: false);
         SetupUserExists();
-        SetupUserExists();
 
         var featureFlags = new Mock<IFeatureFlagService>();
         featureFlags

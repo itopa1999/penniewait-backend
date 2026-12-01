@@ -363,7 +363,7 @@ public sealed class DeleteBankAccountTests : BaseTestWithPinChallenge
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Contains("temporarily limited", result.Message.ToLowerInvariant());
     }
 
     [Fact]
@@ -378,7 +378,7 @@ public sealed class DeleteBankAccountTests : BaseTestWithPinChallenge
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Contains("temporarily limited", result.Message.ToLowerInvariant());
     }
 
     [Fact]
@@ -393,7 +393,7 @@ public sealed class DeleteBankAccountTests : BaseTestWithPinChallenge
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Contains("temporarily limited", result.Message.ToLowerInvariant());
     }
 
     [Fact]

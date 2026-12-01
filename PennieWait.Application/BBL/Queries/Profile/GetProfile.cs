@@ -166,9 +166,7 @@ public sealed class GetProfile
 
             var isActive = permissions.AccountStatus == UserAccountStatus.Active;
 
-            var isHealthy = isActive
-                && (permissions.RestrictionExpiresAt is null
-                    || permissions.RestrictionExpiresAt.Value > DateTimeOffset.UtcNow);
+            var isHealthy = isActive && permissions.RestrictionExpiresAt is null;
 
             return new AccountStatusDto
             {

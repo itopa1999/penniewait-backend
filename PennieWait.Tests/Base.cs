@@ -207,6 +207,7 @@ public abstract class BaseTest : IAsyncLifetime
         {
             PublicId  = publicId,
             Email     = email ?? $"{publicId}@penniewait.test",
+            PhoneNumber = publicId,
             IsDeleted = isDeleted,
         };
 

@@ -627,7 +627,7 @@ public sealed class HomeQueryTests : BaseTest
         Assert.Equal("Active", status.Status);
         Assert.Equal("Active", status.StatusLabel);
         Assert.True(status.IsHealthy);
-        Assert.Null(status.RestrictionReason);
+        Assert.Equal(AccountRestrictionReason.None.ToString(), status.RestrictionReason);
         Assert.Null(status.RestrictionReasonDetails);
         Assert.Null(status.RestrictionExpiresAt);
     }
@@ -809,6 +809,9 @@ public sealed class HomeQueryTests : BaseTest
         throwingUow
             .Setup(x => x.Query<Wallet>())
             .Throws(new InvalidOperationException("Simulated DB failure"));
+        throwingUow
+            .Setup(x => x.Query<User>())
+            .Returns(Context.UserDetails.AsQueryable());
 
         var handler = new HomeQuery.Handler(throwingUow.Object);
 

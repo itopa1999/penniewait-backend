@@ -94,7 +94,7 @@ public sealed class ResendVerificationOtpCommand
 
             if (otpPurpose == OtpPurpose.AccountVerification)
             {
-                if (!user.EmailConfirmed || !user.PhoneNumberConfirmed)
+                if (user.EmailConfirmed && user.PhoneNumberConfirmed)
                 {
                     op.Warning($"Account already verified for user {user.PublicId}.");
                     return new BaseResult<ResendVerificationOtpResponseDto>(

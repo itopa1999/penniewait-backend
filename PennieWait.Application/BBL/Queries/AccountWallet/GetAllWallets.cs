@@ -130,13 +130,7 @@ public sealed class GetAllWallets
                                 w.Rule.Amount,
                                 w.Rule.Frequency,
                                 w.Rule.FrequencyConfig
-                            },
-                        NextReleaseDate = w.ScheduledReleases
-                            .Where(sr => sr.Status == ReleaseStatus.Scheduled &&
-                                         sr.ScheduledFor > DateTimeOffset.UtcNow)
-                            .OrderBy(sr => sr.ScheduledFor)
-                            .Select(sr => (DateTimeOffset?)sr.ScheduledFor)
-                            .FirstOrDefault()
+                                }
                     })
                     .ToListAsync(cancellationToken);
 
@@ -159,6 +153,24 @@ public sealed class GetAllWallets
                 // ─── Automation policies for the current page ─
                 var pagedWalletIds = pagedWallets.Select(w => w.Id).ToList();
 
+                var scheduledReleases = await _unitOfWork.Query<ScheduledRelease>()
+                    .AsNoTracking()
+                    .Where(release => pagedWalletIds.Contains(release.WalletId) &&
+                                      release.Status == ReleaseStatus.Scheduled)
+                    .Select(release => new
+                    {
+                        release.WalletId,
+                        release.ScheduledFor
+                    })
+                    .ToListAsync(cancellationToken);
+
+                var nextReleaseByWalletId = scheduledReleases
+                    .Where(release => release.ScheduledFor > DateTimeOffset.UtcNow)
+                    .GroupBy(release => release.WalletId)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => (DateTimeOffset?)group.Min(release => release.ScheduledFor));
+
                 var policies = await _unitOfWork.Query<RenewalPolicy>()
                     .AsNoTracking()
                     .Where(p => pagedWalletIds.Contains(p.WalletId))
@@ -177,7 +189,7 @@ public sealed class GetAllWallets
                 var walletDtos = pagedWallets.Select(w =>
                 {
                     var rule = w.Rule;
-                    var nextReleaseDate = w.NextReleaseDate;
+                    nextReleaseByWalletId.TryGetValue(w.Id, out var nextReleaseDate);
 
                     // ─── Progress: per-cycle ──────────────────
                     var hasPolicy = policyByWalletId.TryGetValue(w.Id, out var policy);

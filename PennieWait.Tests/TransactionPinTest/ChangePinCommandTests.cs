@@ -2,11 +2,10 @@ using System.Net;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.TransactionPin;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Application.Interfaces.Security;
+using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
-using PennieWait.Domain.ValueObjects;
 using Xunit;
 namespace PennieWait.Tests.TransactionPinTest;
 
@@ -20,20 +19,18 @@ public sealed class ChangePinCommandTests : BaseTest
     private const string NewPin = "654321";
 
     private readonly Mock<ITransactionPinService> _pinService = new();
-    private readonly Mock<IIdentityService> _identityService = new();
     private readonly Mock<INotificationQueue> _notifications = new();
-
-    public ChangePinCommandTests()
-    {
-        SetupPermissions();
-    }
+    private bool _userIsMissing;
 
     private ChangePinCommand.Handler CreateHandler()
     {
+        if (!_userIsMissing && !Context.UserDetails.Any(x => x.PublicId == UserPublicId))
+            SetupUserExists();
+
         return new ChangePinCommand.Handler(
             _pinService.Object,
-            _identityService.Object,
             _notifications.Object,
+            UnitOfWork,
             Mock.Of<ILogger<ChangePinCommand.Handler>>());
     }
 
@@ -60,37 +57,24 @@ public sealed class ChangePinCommandTests : BaseTest
         string email = UserEmail,
         string firstName = UserFirstName)
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserIdentityDto(
-                userId,
-                publicId,
-                firstName,
-                null,
-                "Starboy",
-                email,
-                "08050000000",
-                null,
-                Money.FromNaira(0),
-                OnboardingStage.Completed,
-                string.Empty,
-                false,
-                false,
-                false,
-                false,
-                string.Empty,
-                DateTimeOffset.UtcNow));
+        _userIsMissing = false;
+        SaveUser(new User
+        {
+            UserId = userId,
+            PublicId = publicId,
+            Email = email,
+            FirstName = firstName,
+            AccountStatus = UserAccountStatus.Active,
+        });
     }
 
     private void SetupUserNotFound()
     {
-        _identityService
-            .Setup(x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserIdentityDto?)null);
+        _userIsMissing = true;
+        var user = Context.UserDetails.FirstOrDefault(x => x.PublicId == UserPublicId);
+        if (user is not null)
+            Context.UserDetails.Remove(user);
+        Context.SaveChanges();
     }
 
     private void SetupHasPin(bool hasPin = true)
@@ -138,33 +122,42 @@ public sealed class ChangePinCommandTests : BaseTest
         string statusDescription = "Your account is in good standing and fully operational.",
         string? restrictionReason = null)
     {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserPermissionsDto(
-                UserPublicId,
-                UserAccountStatus.Active,
-                statusLabel,
-                statusDescription,
-                true,
-                true,
-                canPerformSensitiveOperations,
-                true,
-                true,
-                restrictionReason,
-                null,
-                null,
-                null));
+        _userIsMissing = false;
+        SaveUser(new User
+        {
+            PublicId = UserPublicId,
+            Email = UserEmail,
+            FirstName = UserFirstName,
+            AccountStatus = canPerformSensitiveOperations
+                ? UserAccountStatus.Active
+                : UserAccountStatus.Restricted,
+            RestrictionReason = canPerformSensitiveOperations
+                ? AccountRestrictionReason.None
+                : AccountRestrictionReason.AdministrativeAction,
+        });
     }
 
     private void SetupPermissionsNull()
     {
-        _identityService
-            .Setup(x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserPermissionsDto?)null);
+        SetupUserNotFound();
+    }
+
+    private void SaveUser(User user)
+    {
+        var existing = Context.UserDetails.FirstOrDefault(x => x.PublicId == user.PublicId);
+        if (existing is null)
+            Context.UserDetails.Add(user);
+        else
+        {
+            existing.UserId = user.UserId;
+            existing.Email = user.Email;
+            existing.FirstName = user.FirstName;
+            existing.AccountStatus = user.AccountStatus;
+            existing.RestrictionReason = user.RestrictionReason;
+        }
+
+        Context.SaveChanges();
+        UnitOfWork.ResetCounts();
     }
 
     // ---------------------------------------------------------
@@ -182,11 +175,6 @@ public sealed class ChangePinCommandTests : BaseTest
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal("UserPublicId is required.", result.Message);
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
@@ -285,7 +273,7 @@ public sealed class ChangePinCommandTests : BaseTest
     // ---------------------------------------------------------
 
     [Fact]
-    public async Task Handle_WithUnknownUser_ReturnsBadRequest()
+    public async Task Handle_WithUnknownUser_ReturnsUnauthorized()
     {
         SetupUserNotFound();
 
@@ -293,7 +281,7 @@ public sealed class ChangePinCommandTests : BaseTest
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
         Assert.Equal("User not found.", result.Message);
     }
 
@@ -566,7 +554,7 @@ public sealed class ChangePinCommandTests : BaseTest
     // ---------------------------------------------------------
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_ReturnsInternalServerError()
+    public async Task Handle_WhenUserIsMissing_ReturnsUnauthorized()
     {
         SetupPermissionsNull();
 
@@ -574,8 +562,8 @@ public sealed class ChangePinCommandTests : BaseTest
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.InternalServerError, result.StatusCode);
-        Assert.Contains("couldn't verify", result.Message.ToLowerInvariant());
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
+        Assert.Equal("User not found.", result.Message);
     }
 
     [Fact]
@@ -617,15 +605,16 @@ public sealed class ChangePinCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WhenPermissionsUnavailable_DoesNotLookupUser()
+    public async Task Handle_WhenUserIsMissing_DoesNotChangePin()
     {
         SetupPermissionsNull();
 
         var handler = CreateHandler();
         await handler.Handle(CreateCommand(), default);
 
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
+        _pinService.Verify(
+            x => x.ChangePinAsync(
+                It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
@@ -689,7 +678,7 @@ public sealed class ChangePinCommandTests : BaseTest
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Contains("temporarily limited", result.Message.ToLowerInvariant());
     }
 
     [Fact]
@@ -704,7 +693,7 @@ public sealed class ChangePinCommandTests : BaseTest
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
-        Assert.Contains("restricted", result.Message.ToLowerInvariant());
+        Assert.Contains("temporarily limited", result.Message.ToLowerInvariant());
     }
 
     [Fact]
@@ -746,18 +735,17 @@ public sealed class ChangePinCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WhenSensitiveOperationsBlocked_DoesNotLookupUser()
+    public async Task Handle_WhenSensitiveOperationsBlocked_DoesNotChangePinBeforeStatusCheck()
     {
         SetupPermissions(canPerformSensitiveOperations: false);
 
         var handler = CreateHandler();
-        await handler.Handle(CreateCommand(), default);
+        var result = await handler.Handle(CreateCommand(), default);
 
-        _identityService.Verify(
-            x => x.GetByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.Equal(HttpStatusCode.Locked, result.StatusCode);
+        _pinService.Verify(x => x.HasPinAsync(
+            It.IsAny<string>(),
+            It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -803,11 +791,6 @@ public sealed class ChangePinCommandTests : BaseTest
         Assert.True(result.IsSuccess);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
 
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                UserPublicId,
-                It.IsAny<CancellationToken>()),
-            Times.Once);
     }
 
     [Fact]
@@ -819,10 +802,5 @@ public sealed class ChangePinCommandTests : BaseTest
             CreateCommand(userPublicId: ""),
             default);
 
-        _identityService.Verify(
-            x => x.GetPermissionsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 }

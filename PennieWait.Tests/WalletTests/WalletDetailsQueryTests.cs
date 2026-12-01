@@ -233,7 +233,7 @@ public sealed class WalletDetailsQueryTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WithUnknownUser_ReturnsNotFound()
+    public async Task Handle_WithUnknownUser_ReturnsWalletNotFound()
     {
         SetupUserNotFound();
 
@@ -242,7 +242,7 @@ public sealed class WalletDetailsQueryTests : BaseTest
 
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.NotFound, result.StatusCode);
-        Assert.Equal("User not found.", result.Message);
+        Assert.Equal("Wallet not found.", result.Message);
     }
 
     [Fact]

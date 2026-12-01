@@ -155,7 +155,7 @@ public sealed class SetPinCommandTests : BaseTest
     // ---------------------------------------------------------
 
     [Fact]
-    public async Task Handle_WithUnknownUser_ReturnsBadRequest()
+    public async Task Handle_WithUnknownUser_ReturnsUnauthorized()
     {
         SetupUserNotFound();
 
@@ -163,7 +163,7 @@ public sealed class SetPinCommandTests : BaseTest
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
         Assert.Equal("User not found.", result.Message);
     }
 
