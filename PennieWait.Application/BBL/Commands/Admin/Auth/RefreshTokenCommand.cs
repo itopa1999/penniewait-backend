@@ -11,6 +11,7 @@ using PennieWait.Shared.Common.Results;
 using static PennieWait.Application.Helpers.ExtensionHelpers;
 using PennieWait.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using PennieWait.Application.Extensions;
 
 namespace PennieWait.Application.BBL.Commands.Authentication;
 
@@ -29,6 +30,7 @@ public sealed class AdminRefreshTokenCommand
         public string FullName { get; set; } = string.Empty;
         public string? AccessToken { get; set; }
         public string? RefreshToken { get; set; }
+        public DateTimeOffset? AccessTokenExpiresAt { get; set; }
     }
 
     public class Handler : IRequestHandler<Command, BaseResult<RefreshTokenResponseDto>>
@@ -90,13 +92,8 @@ public sealed class AdminRefreshTokenCommand
                     "Refresh token has been revoked.");
             }
 
-            await using var tx = await _unitOfWork.BeginAtomicAsync(cancellationToken);
-
-            refreshToken.RevokedAt = DateTimeOffset.UtcNow;
-            refreshToken.RevocationReason = "Token refreshed";
-            _unitOfWork.Update(refreshToken);
-
             var user = await _unitOfWork.Query<User>()
+                .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.PublicId == refreshToken.UserPublicId, cancellationToken);
 
             if (user is null)
@@ -106,6 +103,25 @@ public sealed class AdminRefreshTokenCommand
                 return new BaseResult<RefreshTokenResponseDto>(
                     HttpStatusCode.Unauthorized,
                     "Session is no longer valid.");
+            }
+
+            var permissions = user.GetUserPermissions();
+            if (!permissions.CanLogin)
+            {
+                op.Warning(
+                    $"Admin refresh blocked for user {user.PublicId}. " +
+                    $"Status: {permissions.StatusLabel}.");
+                return new BaseResult<RefreshTokenResponseDto>(
+                    HttpStatusCode.Forbidden,
+                    permissions.StatusDescription);
+            }
+
+            if (await _identityService.IsLockedOutAsync(user.UserId, cancellationToken))
+            {
+                op.Warning($"Admin refresh blocked for locked user {user.PublicId}.");
+                return new BaseResult<RefreshTokenResponseDto>(
+                    HttpStatusCode.Locked,
+                    "Account is temporarily locked.");
             }
 
             var roles = await _identityService.GetRolesAsync(user.UserId, cancellationToken);
@@ -135,6 +151,27 @@ public sealed class AdminRefreshTokenCommand
                     user.PublicId,
                     cancellationToken);
 
+            var now = DateTimeOffset.UtcNow;
+            await using var tx = await _unitOfWork.BeginAtomicAsync(cancellationToken);
+
+            var revokedTokenCount = await _unitOfWork.Query<RefreshToken>()
+                .Where(x => x.Id == refreshToken.Id
+                            && x.RevokedAt == null
+                            && x.ExpiresAt > now)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.RevokedAt, now)
+                    .SetProperty(x => x.RevocationReason, "Token refreshed")
+                    .SetProperty(x => x.ReplacedByTokenHash, newRefreshTokenEntity.TokenHash),
+                    cancellationToken);
+
+            if (revokedTokenCount != 1)
+            {
+                op.Warning($"Concurrent or replayed admin refresh token use for user {user.PublicId}.");
+                return new BaseResult<RefreshTokenResponseDto>(
+                    HttpStatusCode.Unauthorized,
+                    "Refresh token is no longer valid.");
+            }
+
             await _unitOfWork.AddAsync(newRefreshTokenEntity, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
@@ -150,6 +187,8 @@ public sealed class AdminRefreshTokenCommand
                     FullName = user.FullName,
                     AccessToken = accessToken,
                     RefreshToken = newToken,
+                    AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(
+                        _jwtTokenGenerator.AccessTokenExpiryMinutes),
                 });
         }
 

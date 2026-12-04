@@ -100,11 +100,24 @@ public class TransactionPinService : ITransactionPinService
             StringComparison.OrdinalIgnoreCase);
     }
 
-    public async Task<TransactionPinVerificationResult> VerifyPinWithStatusAsync(
+    public Task<TransactionPinVerificationResult> VerifyPinWithStatusAsync(
         string UserPublicId,
         string pin,
         PinChallengeType pinChallengeType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        VerifyPinCoreAsync(UserPublicId, pin, pinChallengeType, cancellationToken);
+
+    public Task<TransactionPinVerificationResult> VerifyPinForChangeAsync(
+        string UserPublicId,
+        string pin,
+        CancellationToken cancellationToken = default) =>
+        VerifyPinCoreAsync(UserPublicId, pin, null, cancellationToken);
+
+    private async Task<TransactionPinVerificationResult> VerifyPinCoreAsync(
+        string UserPublicId,
+        string pin,
+        PinChallengeType? pinChallengeType,
+        CancellationToken cancellationToken)
     {
         if (await _pinAttemptStore.IsLockedAsync(
                 UserPublicId,
@@ -141,16 +154,19 @@ public class TransactionPinService : ITransactionPinService
                 return TransactionPinVerificationResult.Locked;
             }
 
-            var challengeCreated = await _pinChallenge.CreateAsync(
-                UserPublicId,
-                pinChallengeType,
-                cancellationToken);
-
-            if (!challengeCreated)
+            if (pinChallengeType is not null)
             {
-                throw new PinChallengePersistenceException(
-                    $"Failed to persist PIN challenge for user {UserPublicId} " +
-                    $"(type: {pinChallengeType}).");
+                var challengeCreated = await _pinChallenge.CreateAsync(
+                    UserPublicId,
+                    pinChallengeType.Value,
+                    cancellationToken);
+
+                if (!challengeCreated)
+                {
+                    throw new PinChallengePersistenceException(
+                        $"Failed to persist PIN challenge for user {UserPublicId} " +
+                        $"(type: {pinChallengeType}).");
+                }
             }
 
             return TransactionPinVerificationResult.Verified;

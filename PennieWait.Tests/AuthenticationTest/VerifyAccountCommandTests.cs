@@ -110,6 +110,10 @@ public sealed class VerifyAccountCommandTests : BaseTest
     private void SetupJwtGeneration()
     {
         _jwtGenerator
+            .SetupGet(x => x.AccessTokenExpiryMinutes)
+            .Returns(15);
+
+        _jwtGenerator
             .Setup(x => x.GenerateToken(
                 It.IsAny<long>(),
                 It.IsAny<string>(),

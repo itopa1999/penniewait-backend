@@ -173,6 +173,10 @@ public sealed class LoginUserCommandTests : BaseTest
     private void SetupJwtGeneration()
     {
         _jwtGenerator
+            .SetupGet(x => x.AccessTokenExpiryMinutes)
+            .Returns(15);
+
+        _jwtGenerator
             .Setup(x => x.GenerateToken(
                 It.IsAny<long>(),
                 It.IsAny<string>(),
@@ -434,7 +438,7 @@ public sealed class LoginUserCommandTests : BaseTest
     // ========================================================
 
     [Fact]
-    public async Task Handle_WithUnknownUser_ReturnsBadRequestWithGenericMessage()
+    public async Task Handle_WithUnknownUser_ReturnsUnauthorizedWithGenericMessage()
     {
         SetupUserNotFound();
 
@@ -442,7 +446,7 @@ public sealed class LoginUserCommandTests : BaseTest
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
         Assert.Equal("Invalid email or password.", result.Message);
     }
 
@@ -482,7 +486,7 @@ public sealed class LoginUserCommandTests : BaseTest
     }
 
     [Fact]
-    public async Task Handle_WithWrongPassword_ReturnsBadRequestWithGenericMessage()
+    public async Task Handle_WithWrongPassword_ReturnsUnauthorizedWithGenericMessage()
     {
         SetupWrongPasswordNotLocked();
 
@@ -490,7 +494,7 @@ public sealed class LoginUserCommandTests : BaseTest
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
         Assert.Equal("Invalid email or password.", result.Message);
     }
 
@@ -601,7 +605,7 @@ public sealed class LoginUserCommandTests : BaseTest
     // =========================================================
 
     [Fact]
-    public async Task Handle_WhenUserIsMissing_ReturnsBadRequest()
+    public async Task Handle_WhenUserIsMissing_ReturnsUnauthorized()
     {
         SetupUserNotFound();
 
@@ -609,7 +613,7 @@ public sealed class LoginUserCommandTests : BaseTest
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
         Assert.Equal("Invalid email or password.", result.Message);
     }
 

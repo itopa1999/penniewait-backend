@@ -19,6 +19,8 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
         _jwtSettings = jwtOptions.Value;
     }
 
+    public int AccessTokenExpiryMinutes => _jwtSettings.AccessTokenExpiryMinutes;
+
     public string GenerateToken(
         long userId,
         string userPublicId,

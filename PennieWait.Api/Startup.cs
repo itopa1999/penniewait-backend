@@ -7,7 +7,7 @@ using PennieWait.Api.Middlewares;
 using PennieWait.Api.Security;
 using PennieWait.Shared.Common;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using PennieWait.Application;
 using PennieWait.Infrastructure;
 using PennieWait.Infrastructure.Jobs;
@@ -164,31 +164,10 @@ public class Startup(IConfiguration configuration, IWebHostEnvironment environme
                     Description = "Required platform identifier. Allowed values: Web, Mobile, Swagger"
                 });
 
-                options.AddSecurityRequirement(new OpenApiSecurityRequirement
+                options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
                 {
-                    {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = "Bearer"
-                            }
-                        },
-                        Array.Empty<string>()
-                    }, 
-                    
-                    {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = "X-Platform"
-                            }
-                        },
-                        Array.Empty<string>()
-                    }
+                    [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+                    [new OpenApiSecuritySchemeReference("X-Platform", document)] = []
                 });
             }
 

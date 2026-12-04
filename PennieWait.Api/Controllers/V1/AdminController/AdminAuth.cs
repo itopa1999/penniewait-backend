@@ -41,7 +41,7 @@ public class AdminAuth(
 
     [HttpPost("login")]
     [AllowAnonymous]
-    //[EnableRateLimiting(RateLimitPolicies.AuthStrict)]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(BaseResult<LoginResponseDto>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     public async Task<IActionResult> AdminLogin(
@@ -73,7 +73,7 @@ public class AdminAuth(
 
     [HttpPost("refresh-token")]
     [AllowAnonymous]
-    //[EnableRateLimiting(RateLimitPolicies.AuthMedium)]
+    [EnableRateLimiting(RateLimitPolicies.AuthMedium)]
     [ProducesResponseType(typeof(BaseResult<RefreshTokenResponseDto>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.Unauthorized)]
@@ -122,7 +122,7 @@ public class AdminAuth(
 
     [HttpPost("logout")]
     [Authorize(Roles = Roles.AllAdmins)]
-    //[EnableRateLimiting(RateLimitPolicies.AuthMedium)]
+    [EnableRateLimiting(RateLimitPolicies.AuthMedium)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     public async Task<IActionResult> Logout(
@@ -152,7 +152,7 @@ public class AdminAuth(
 
     [HttpPost("forgot-password")]
     [AllowAnonymous]
-    //[EnableRateLimiting(RateLimitPolicies.AuthStrict)]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(BaseResult<ForgotPasswordResponseDto>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     public async Task<IActionResult> ForgotPassword(
@@ -163,12 +163,17 @@ public class AdminAuth(
         return StatusCode((int)result.StatusCode, result);
     }
 
-
+    /// <summary>
+    /// Verifies the password-reset OTP and returns a short-lived reset
+    /// authorization token.
+    /// </summary>
     [HttpPost("verify-forgot-password")]
     [AllowAnonymous]
-    //[EnableRateLimiting(RateLimitPolicies.AuthStrict)]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(BaseResult<VerifyPasswordTokenResponseDto>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.Forbidden)]
     public async Task<IActionResult> VerifyForgotPasswordToken(
         [FromBody] AdminVerifyPasswordTokenCommand.Command command,
         CancellationToken cancellationToken)
@@ -177,12 +182,17 @@ public class AdminAuth(
         return StatusCode((int)result.StatusCode, result);
     }
 
-
+    /// <summary>
+    /// Completes the forgot-password flow using the reset authorization token
+    /// returned by the OTP verification endpoint.
+    /// </summary>
     [HttpPost("reset-password")]
     [AllowAnonymous]
-    //[EnableRateLimiting(RateLimitPolicies.AuthStrict)]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.Forbidden)]
     public async Task<IActionResult> ResetForgotPassword(
         [FromBody] AdminResetPasswordCommand.Command command,
         CancellationToken cancellationToken)
@@ -194,7 +204,7 @@ public class AdminAuth(
 
     [HttpPost("change-password")]
     [Authorize(Roles = Roles.AllAdmins)]
-    //[EnableRateLimiting(RateLimitPolicies.Sensitive)]
+    [EnableRateLimiting(RateLimitPolicies.Sensitive)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     public async Task<IActionResult> ChangePassword(

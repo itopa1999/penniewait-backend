@@ -8,9 +8,11 @@ using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Application.Interfaces.Security;
 using PennieWait.Domain.Entities;
+using PennieWait.Application.Extensions;
 using PennieWait.Shared.Common.Results;
 using PennieWait.Shared.Logging;
 using static PennieWait.Application.Helpers.ExtensionHelpers;
+using PennieWait.Application.Helpers;
 
 namespace PennieWait.Application.BBL.Commands.Admin;
 
@@ -32,6 +34,7 @@ public sealed class AdminLoginCommand
         public string FullName { get; set; } = string.Empty;
         public string? AccessToken { get; set; }
         public string? RefreshToken { get; set; }
+        public DateTimeOffset? AccessTokenExpiresAt { get; set; }
     }
 
     public class Handler : IRequestHandler<Command, BaseResult<LoginResponseDto>>
@@ -65,18 +68,33 @@ public sealed class AdminLoginCommand
                 "LoginUser",
                 ("Identifier", request.Identifier));
 
+            var normalizedEmail = request.Identifier.Trim().ToLowerInvariant();
+            var normalizedPhoneNumber = Normalize(request.Identifier);
+
             var user = await _unitOfWork.Query<User>()
                 .Where(x =>
-                    x.Email == request.Identifier ||
-                    x.PhoneNumber == request.Identifier)
+                    x.Email == normalizedEmail||
+                    x.PhoneNumber == normalizedPhoneNumber)
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (user is null)
             {
                 op.Warning("User not found.");
                 return new BaseResult<LoginResponseDto>(
-                    HttpStatusCode.BadRequest,
+                    HttpStatusCode.Unauthorized,
                     "Invalid email or password.");
+            }
+
+            var permissions = user.GetUserPermissions();
+            if (!permissions.CanLogin)
+            {
+                op.Warning(
+                    $"Admin login blocked for user {user.PublicId}. " +
+                    $"Status: {permissions.StatusLabel}.");
+
+                return new BaseResult<LoginResponseDto>(
+                    HttpStatusCode.Forbidden,
+                    permissions.StatusDescription);
             }
 
             if (!user.EmailConfirmed || !user.PhoneNumberConfirmed)
@@ -159,6 +177,8 @@ public sealed class AdminLoginCommand
                     FullName = user.FullName,
                     AccessToken = accessToken,
                     RefreshToken = refreshToken,
+                    AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(
+                        _jwtTokenGenerator.AccessTokenExpiryMinutes),
                 });
         }
     }

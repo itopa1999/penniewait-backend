@@ -1,6 +1,6 @@
 
 # Build stage
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Copy solution and project files
@@ -16,7 +16,7 @@ RUN dotnet restore PennieWait.Api/PennieWait.Api.csproj
 
 # Install EF Core CLI.
 # Ideally, match this version to your EF Core package version.
-RUN dotnet tool install --global dotnet-ef --version 8.0.10
+RUN dotnet tool install --global dotnet-ef --version 10.0.15
 ENV PATH="${PATH}:/root/.dotnet/tools"
 
 # Copy the remaining source, including Infrastructure migrations
@@ -39,7 +39,7 @@ RUN dotnet ef migrations bundle \
 
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
 RUN apt-get update \

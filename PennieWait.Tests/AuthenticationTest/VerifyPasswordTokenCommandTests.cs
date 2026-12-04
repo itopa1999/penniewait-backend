@@ -297,6 +297,8 @@ public sealed class VerifyPasswordTokenCommandTests : BaseTest
         Assert.NotNull(result.Data);
         Assert.True(result.Data!.IsVerified);
         Assert.Equal(UserPublicId, result.Data.UserPublicId);
+        Assert.Equal(43, result.Data.ResetToken.Length);
+        Assert.True(result.Data.ResetTokenExpiresAt > DateTimeOffset.UtcNow);
     }
 
     [Fact]
@@ -317,6 +319,13 @@ public sealed class VerifyPasswordTokenCommandTests : BaseTest
 
         Assert.True(after.IsUsed);
         Assert.NotNull(after.UsedAt);
+
+        var resetAuthorization = await Context.OtpVerifications
+            .AsNoTracking()
+            .SingleAsync(x => x.UserPublicId == UserPublicId
+                              && x.Purpose == OtpPurpose.PasswordResetAuthorization);
+        Assert.False(resetAuthorization.IsUsed);
+        Assert.True(resetAuthorization.ExpiresAt > DateTimeOffset.UtcNow);
     }
 
     [Fact]

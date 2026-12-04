@@ -5,7 +5,9 @@ using PennieWait.Application.BBL.Commands.Authentication;
 using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
+using PennieWait.Application.Interfaces.Security;
 using PennieWait.Domain.ValueObjects;
+using PennieWait.Shared.Constants;
 using Xunit;
 namespace PennieWait.Tests.AuthenticationTest;
 
@@ -15,25 +17,37 @@ public sealed class ResetPasswordCommandTests : BaseTest
     private const long UserId = 42;
     private const string UserEmail = "user@penniewait.app";
     private const string NewPassword = "NewPass123!";
+    private const string ResetToken = "valid-reset-token";
 
     private readonly Mock<IIdentityService> _identityService = new();
+    private readonly Mock<IOtpService> _otpService = new();
+
+    public ResetPasswordCommandTests()
+    {
+        _otpService
+            .Setup(x => x.Hash(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns<string, string>((value, _) => value);
+    }
 
     private ResetPasswordCommand.Handler CreateHandler()
     {
         return new ResetPasswordCommand.Handler(
             UnitOfWork,
             _identityService.Object,
+            _otpService.Object,
             Mock.Of<ILogger<ResetPasswordCommand.Handler>>());
     }
 
     private ResetPasswordCommand.Command CreateCommand(
         string publicId = UserPublicId,
-        string password = NewPassword)
+        string password = NewPassword,
+        string resetToken = ResetToken)
     {
         return new ResetPasswordCommand.Command
         {
             UserPublicId = publicId,
             NewPassword = password,
+            ResetToken = resetToken,
         };
     }
 
@@ -50,6 +64,15 @@ public sealed class ResetPasswordCommandTests : BaseTest
             PhoneNumber = "08050000000",
             FirstName = "Lucky",
             LastName = "Starboy",
+        });
+        Context.OtpVerifications.Add(new OtpVerification
+        {
+            UserPublicId = publicId,
+            OtpCode = ResetToken,
+            Purpose = OtpPurpose.PasswordResetAuthorization,
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10),
+            IsUsed = false,
+            CreatedAt = DateTimeOffset.UtcNow,
         });
         Context.SaveChanges();
         UnitOfWork.ResetCounts();
@@ -285,6 +308,24 @@ public sealed class ResetPasswordCommandTests : BaseTest
     }
 
     [Fact]
+    public async Task Handle_WithoutResetToken_ReturnsUnauthorized()
+    {
+        SetupUserExists();
+
+        var handler = CreateHandler();
+        var result = await handler.Handle(CreateCommand(resetToken: ""), default);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, result.StatusCode);
+        _identityService.Verify(
+            x => x.ResetPasswordAsync(
+                It.IsAny<long>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_WhenResetFails_ReturnsBadRequest()
     {
         SetupUserExists();
@@ -296,7 +337,8 @@ public sealed class ResetPasswordCommandTests : BaseTest
         Assert.False(result.IsSuccess);
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal("Password too weak", result.Message);
-        Assert.Equal(0, UnitOfWork.BeginCount);
+        Assert.Equal(1, UnitOfWork.BeginCount);
+        Assert.Equal(1, UnitOfWork.RollbackCount);
     }
 
     // ---------------------------------------------------------

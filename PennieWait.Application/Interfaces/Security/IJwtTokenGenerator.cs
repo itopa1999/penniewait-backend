@@ -3,6 +3,8 @@ namespace PennieWait.Application.Interfaces.Security
 {
     public interface IJwtTokenGenerator
     {
+        int AccessTokenExpiryMinutes { get; }
+
         string GenerateToken(
             long userId,
             string userPublicId,

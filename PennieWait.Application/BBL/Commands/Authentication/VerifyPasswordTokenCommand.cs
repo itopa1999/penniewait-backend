@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
+using System.Security.Cryptography;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,8 @@ public sealed class VerifyPasswordTokenCommand
     {
         public string UserPublicId { get; set; } = string.Empty;
         public bool IsVerified { get; set; }
+        public string ResetToken { get; set; } = string.Empty;
+        public DateTimeOffset ResetTokenExpiresAt { get; set; }
     }
 
     public class Handler : IRequestHandler<Command, BaseResult<VerifyPasswordTokenResponseDto>>
@@ -119,7 +122,8 @@ public sealed class VerifyPasswordTokenCommand
                     "Invalid OTP code.");
             }
 
-            if (otpVerification.ExpiresAt < DateTimeOffset.UtcNow)
+            var now = DateTimeOffset.UtcNow;
+            if (otpVerification.ExpiresAt <= now)
             {
                 op.Warning($"OTP expired for user {request.UserPublicId}.");
                 return new BaseResult<VerifyPasswordTokenResponseDto>(
@@ -127,11 +131,36 @@ public sealed class VerifyPasswordTokenCommand
                     "OTP has expired. Please request a new one.");
             }
 
+            var resetToken = CreateResetToken();
+            var resetTokenExpiresAt = now.AddMinutes(10);
+
             await using var tx = await _unitOfWork.BeginAtomicAsync(cancellationToken);
 
-            otpVerification.IsUsed = true;
-            otpVerification.UsedAt = DateTimeOffset.UtcNow;
-            _unitOfWork.Update(otpVerification);
+            var consumedOtpCount = await _unitOfWork.Query<OtpVerification>()
+                .Where(x => x.Id == otpVerification.Id && !x.IsUsed && x.ExpiresAt > now)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.IsUsed, true)
+                    .SetProperty(x => x.UsedAt, now),
+                    cancellationToken);
+
+            if (consumedOtpCount != 1)
+            {
+                op.Warning($"OTP was already consumed for user {request.UserPublicId}.");
+                return new BaseResult<VerifyPasswordTokenResponseDto>(
+                    HttpStatusCode.BadRequest,
+                    "Invalid OTP. Please request a new one.");
+            }
+
+            await _unitOfWork.AddAsync(new OtpVerification
+            {
+                UserPublicId = user.PublicId,
+                OtpCode = _otpService.Hash(
+                    resetToken,
+                    OtpPurpose.PasswordResetAuthorization),
+                Purpose = OtpPurpose.PasswordResetAuthorization,
+                ExpiresAt = resetTokenExpiresAt,
+                IsUsed = false,
+            }, cancellationToken);
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
@@ -145,7 +174,17 @@ public sealed class VerifyPasswordTokenCommand
                 {
                     UserPublicId = user.PublicId,
                     IsVerified = true,
+                    ResetToken = resetToken,
+                    ResetTokenExpiresAt = resetTokenExpiresAt,
                 });
+        }
+
+        private static string CreateResetToken()
+        {
+            return Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+                .TrimEnd('=')
+                .Replace('+', '-')
+                .Replace('/', '_');
         }
     }
 }
