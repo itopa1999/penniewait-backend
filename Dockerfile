@@ -12,7 +12,7 @@ COPY PennieWait.Infrastructure/PennieWait.Infrastructure.csproj PennieWait.Infra
 COPY PennieWait.Shared/PennieWait.Shared.csproj PennieWait.Shared/
 
 # Restore API and referenced projects
-RUN dotnet restore PennieWait.Api/PennieWait.Api.csproj
+RUN dotnet restore PennieWait.Api/PennieWait.Api.csproj --runtime linux-x64
 
 # Install EF Core CLI.
 # Ideally, match this version to your EF Core package version.
