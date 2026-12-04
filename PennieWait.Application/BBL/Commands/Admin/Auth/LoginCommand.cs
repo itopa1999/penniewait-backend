@@ -12,6 +12,7 @@ using PennieWait.Application.Extensions;
 using PennieWait.Shared.Common.Results;
 using PennieWait.Shared.Logging;
 using static PennieWait.Application.Helpers.ExtensionHelpers;
+using PennieWait.Application.Helpers;
 
 namespace PennieWait.Application.BBL.Commands.Admin;
 
@@ -67,10 +68,13 @@ public sealed class AdminLoginCommand
                 "LoginUser",
                 ("Identifier", request.Identifier));
 
+            var normalizedEmail = request.Identifier.Trim().ToLowerInvariant();
+            var normalizedPhoneNumber = Normalize(request.Identifier);
+
             var user = await _unitOfWork.Query<User>()
                 .Where(x =>
-                    x.Email == request.Identifier ||
-                    x.PhoneNumber == request.Identifier)
+                    x.Email == normalizedEmail||
+                    x.PhoneNumber == normalizedPhoneNumber)
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (user is null)
