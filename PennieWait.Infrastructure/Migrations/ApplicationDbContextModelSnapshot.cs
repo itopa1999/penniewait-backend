@@ -18,7 +18,7 @@ namespace PennieWait.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.10")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -493,8 +493,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long?>("WalletId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("DepositHeld", "PennieWait.Domain.Entities.CircleMember.DepositHeld#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DepositHeld", "PennieWait.Domain.Entities.CircleMember.DepositHeld#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -506,8 +508,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("deposit_held_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("TotalContributed", "PennieWait.Domain.Entities.CircleMember.TotalContributed#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "TotalContributed", "PennieWait.Domain.Entities.CircleMember.TotalContributed#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -519,8 +523,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("total_contributed_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("TotalReceived", "PennieWait.Domain.Entities.CircleMember.TotalReceived#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "TotalReceived", "PennieWait.Domain.Entities.CircleMember.TotalReceived#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -615,8 +621,10 @@ namespace PennieWait.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
-                    b.ComplexProperty<Dictionary<string, object>>("PaidOutAmount", "PennieWait.Domain.Entities.CircleRound.PaidOutAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "PaidOutAmount", "PennieWait.Domain.Entities.CircleRound.PaidOutAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -628,8 +636,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("paid_out_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("PooledAmount", "PennieWait.Domain.Entities.CircleRound.PooledAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "PooledAmount", "PennieWait.Domain.Entities.CircleRound.PooledAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -714,8 +724,10 @@ namespace PennieWait.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Amount", "PennieWait.Domain.Entities.Contribution.Amount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "PennieWait.Domain.Entities.Contribution.Amount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -727,8 +739,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("PenaltyApplied", "PennieWait.Domain.Entities.Contribution.PenaltyApplied#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "PenaltyApplied", "PennieWait.Domain.Entities.Contribution.PenaltyApplied#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -922,8 +936,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long?>("WalletId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Amount", "PennieWait.Domain.Entities.LedgerEntry.Amount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "PennieWait.Domain.Entities.LedgerEntry.Amount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1160,8 +1176,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long>("WalletId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Amount", "PennieWait.Domain.Entities.Payout.Amount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "PennieWait.Domain.Entities.Payout.Amount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1173,8 +1191,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("Fee", "PennieWait.Domain.Entities.Payout.Fee#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Fee", "PennieWait.Domain.Entities.Payout.Fee#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1186,8 +1206,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("fee_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("NetAmount", "PennieWait.Domain.Entities.Payout.NetAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "NetAmount", "PennieWait.Domain.Entities.Payout.NetAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1445,8 +1467,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long?>("WalletId1")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Amount", "PennieWait.Domain.Entities.ReleaseRequest.Amount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "PennieWait.Domain.Entities.ReleaseRequest.Amount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1538,8 +1562,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long>("WalletId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Amount", "PennieWait.Domain.Entities.RenewalEvent.Amount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "PennieWait.Domain.Entities.RenewalEvent.Amount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1632,8 +1658,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long>("WalletId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("MinMainBalance", "PennieWait.Domain.Entities.RenewalPolicy.MinMainBalance#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "MinMainBalance", "PennieWait.Domain.Entities.RenewalPolicy.MinMainBalance#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1645,8 +1673,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("min_main_balance_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("RefillAmount", "PennieWait.Domain.Entities.RenewalPolicy.RefillAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "RefillAmount", "PennieWait.Domain.Entities.RenewalPolicy.RefillAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .HasMaxLength(3)
                                 .HasColumnType("character varying(3)")
@@ -1657,8 +1687,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("refill_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("TriggerAmount", "PennieWait.Domain.Entities.RenewalPolicy.TriggerAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "TriggerAmount", "PennieWait.Domain.Entities.RenewalPolicy.TriggerAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .HasMaxLength(3)
                                 .HasColumnType("character varying(3)")
@@ -1903,8 +1935,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.ComplexProperty<Dictionary<string, object>>("ContributionAmount", "PennieWait.Domain.Entities.SavingsCircle.ContributionAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "ContributionAmount", "PennieWait.Domain.Entities.SavingsCircle.ContributionAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1916,8 +1950,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("contribution_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("DepositAmount", "PennieWait.Domain.Entities.SavingsCircle.DepositAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DepositAmount", "PennieWait.Domain.Entities.SavingsCircle.DepositAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -1929,8 +1965,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("deposit_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("PenaltyAmount", "PennieWait.Domain.Entities.SavingsCircle.PenaltyAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "PenaltyAmount", "PennieWait.Domain.Entities.SavingsCircle.PenaltyAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2011,8 +2049,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long>("WalletRuleId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Amount", "PennieWait.Domain.Entities.ScheduledRelease.Amount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "PennieWait.Domain.Entities.ScheduledRelease.Amount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2101,8 +2141,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long?>("WalletId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Amount", "PennieWait.Domain.Entities.Transaction.Amount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "PennieWait.Domain.Entities.Transaction.Amount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2274,8 +2316,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long>("UserId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Balance", "PennieWait.Domain.Entities.User.Balance#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Balance", "PennieWait.Domain.Entities.User.Balance#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2544,8 +2588,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long?>("WalletTrusteeId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("AvailableAmount", "PennieWait.Domain.Entities.Wallet.AvailableAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "AvailableAmount", "PennieWait.Domain.Entities.Wallet.AvailableAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2557,8 +2603,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("available_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("FundedAmount", "PennieWait.Domain.Entities.Wallet.FundedAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "FundedAmount", "PennieWait.Domain.Entities.Wallet.FundedAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2570,8 +2618,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("funded_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("LockedAmount", "PennieWait.Domain.Entities.Wallet.LockedAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "LockedAmount", "PennieWait.Domain.Entities.Wallet.LockedAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2583,8 +2633,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("locked_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("ResetAmount", "PennieWait.Domain.Entities.Wallet.ResetAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "ResetAmount", "PennieWait.Domain.Entities.Wallet.ResetAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2596,8 +2648,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("reset_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("TargetAmount", "PennieWait.Domain.Entities.Wallet.TargetAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "TargetAmount", "PennieWait.Domain.Entities.Wallet.TargetAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2609,8 +2663,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("target_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("TotalReleasedAmount", "PennieWait.Domain.Entities.Wallet.TotalReleasedAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "TotalReleasedAmount", "PennieWait.Domain.Entities.Wallet.TotalReleasedAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2622,8 +2678,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("total_released_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("TotalWithdrawnAmount", "PennieWait.Domain.Entities.Wallet.TotalWithdrawnAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "TotalWithdrawnAmount", "PennieWait.Domain.Entities.Wallet.TotalWithdrawnAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2729,8 +2787,7 @@ namespace PennieWait.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<DateTimeOffset?>("EndDate")
-                        .IsRequired()
+                    b.Property<DateTimeOffset>("EndDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Frequency")
@@ -2756,8 +2813,10 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<long>("WalletId")
                         .HasColumnType("bigint");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Amount", "PennieWait.Domain.Entities.WalletRule.Amount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "PennieWait.Domain.Entities.WalletRule.Amount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2852,7 +2911,7 @@ namespace PennieWait.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
 
-                    b.Property<string[]>("Tags")
+                    b.PrimitiveCollection<string[]>("Tags")
                         .IsRequired()
                         .HasColumnType("text[]");
 
@@ -2866,8 +2925,10 @@ namespace PennieWait.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
 
-                    b.ComplexProperty<Dictionary<string, object>>("DefaultReleaseAmount", "PennieWait.Domain.Entities.WalletTemplate.DefaultReleaseAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DefaultReleaseAmount", "PennieWait.Domain.Entities.WalletTemplate.DefaultReleaseAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
@@ -2879,8 +2940,10 @@ namespace PennieWait.Infrastructure.Migrations
                                 .HasColumnName("default_release_amount_minor_units");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("DefaultTargetAmount", "PennieWait.Domain.Entities.WalletTemplate.DefaultTargetAmount#Money", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DefaultTargetAmount", "PennieWait.Domain.Entities.WalletTemplate.DefaultTargetAmount#Money", b1 =>
                         {
+                            b1.IsRequired();
+
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
