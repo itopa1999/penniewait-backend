@@ -39,9 +39,10 @@ public enum OnboardingStage
 {
     Register = 1,
     Verify = 2,
-    Pin = 3,
-    Agreement = 4,
-    Privacy = 5,
-    Terms = 6,
-    Completed = 7
+    Bank = 3,
+    Pin = 4,
+    Agreement = 5,
+    Privacy = 6,
+    Terms = 7,
+    Completed = 8
 }

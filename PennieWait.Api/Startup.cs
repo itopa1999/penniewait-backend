@@ -40,9 +40,9 @@ public class Startup(IConfiguration configuration, IWebHostEnvironment environme
             {
                 options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
                 options.JsonSerializerOptions.Converters.Add(
-                    new JsonStringEnumConverter(
-                    namingPolicy: JsonNamingPolicy.CamelCase,
-                    allowIntegerValues: false));
+                    new FriendlyEnumJsonConverterFactory());
+                options.JsonSerializerOptions.Converters.Add(
+                    new NigeriaDateTimeOffsetJsonConverter());
             });
 
         services.AddHealthChecks()
@@ -66,14 +66,29 @@ public class Startup(IConfiguration configuration, IWebHostEnvironment environme
         {
             options.InvalidModelStateResponseFactory = context =>
             {
-                var errors = context.ModelState.Values
+                var modelErrors = context.ModelState.Values
                     .SelectMany(x => x.Errors)
-                    .Select(x => x.ErrorMessage)
+                    .ToArray();
+
+                var jsonErrors = modelErrors
+                    .Where(x => FindJsonException(x.Exception) is not null)
+                    .Select(x => FindJsonException(x.Exception)!.Message)
                     .Where(x => !string.IsNullOrWhiteSpace(x));
+
+                var errors = modelErrors
+                    .Where(x => FindJsonException(x.Exception) is null)
+                    .Select(x => string.IsNullOrWhiteSpace(x.ErrorMessage)
+                        ? x.Exception?.Message
+                        : x.ErrorMessage)
+                    .Where(x => !string.IsNullOrWhiteSpace(x));
+
+                var errorMessages = jsonErrors.Any()
+                    ? jsonErrors
+                    : errors;
 
                 var result = new BaseResult(
                     statusCode: HttpStatusCode.BadRequest,
-                    message: string.Join(" | ", errors)
+                    message: string.Join(" | ", errorMessages)
                 );
 
                 return new ObjectResult(result)
@@ -368,5 +383,92 @@ public class Startup(IConfiguration configuration, IWebHostEnvironment environme
         });
 
         app.MapControllers();
+    }
+
+    private static JsonException? FindJsonException(Exception? exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is JsonException jsonException)
+                return jsonException;
+        }
+
+        return null;
+    }
+
+    private sealed class NigeriaDateTimeOffsetJsonConverter : JsonConverter<DateTimeOffset>
+    {
+        private static readonly TimeSpan NigeriaOffset = TimeSpan.FromHours(1);
+
+        public override DateTimeOffset Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options)
+            => reader.GetDateTimeOffset();
+
+        public override void Write(
+            Utf8JsonWriter writer,
+            DateTimeOffset value,
+            JsonSerializerOptions options)
+            => writer.WriteStringValue(value.ToOffset(NigeriaOffset));
+    }
+
+    private sealed class FriendlyEnumJsonConverterFactory : JsonConverterFactory
+    {
+        public override bool CanConvert(Type typeToConvert)
+            => typeToConvert.IsEnum;
+
+        public override JsonConverter CreateConverter(
+            Type typeToConvert,
+            JsonSerializerOptions options)
+        {
+            var enumConverter = new JsonStringEnumConverter(
+                    JsonNamingPolicy.CamelCase,
+                    allowIntegerValues: false)
+                .CreateConverter(typeToConvert, options);
+
+            var converterType = typeof(FriendlyEnumJsonConverter<>)
+                .MakeGenericType(typeToConvert);
+
+            return (JsonConverter)Activator.CreateInstance(converterType, enumConverter)!;
+        }
+    }
+
+    private sealed class FriendlyEnumJsonConverter<TEnum> : JsonConverter<TEnum>
+        where TEnum : struct, Enum
+    {
+        private readonly JsonConverter<TEnum> _innerConverter;
+
+        public FriendlyEnumJsonConverter(JsonConverter<TEnum> innerConverter)
+        {
+            _innerConverter = innerConverter;
+        }
+
+        public override TEnum Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options)
+        {
+            try
+            {
+                return _innerConverter.Read(ref reader, typeToConvert, options);
+            }
+            catch (JsonException exception)
+            {
+                var validValues = Enum.GetNames(typeof(TEnum))
+                    .Select(JsonNamingPolicy.CamelCase.ConvertName);
+                var enumName = JsonNamingPolicy.CamelCase.ConvertName(typeof(TEnum).Name);
+
+                throw new JsonException(
+                    $"Invalid value for {enumName}.",
+                    exception);
+            }
+        }
+
+        public override void Write(
+            Utf8JsonWriter writer,
+            TEnum value,
+            JsonSerializerOptions options)
+            => _innerConverter.Write(writer, value, options);
     }
 }

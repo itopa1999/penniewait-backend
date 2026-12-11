@@ -5,7 +5,6 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using PennieWait.Application.Interfaces.Caching;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Application.Interfaces.Payment;
 using PennieWait.Application.Interfaces.Persistence;
@@ -51,12 +50,16 @@ public sealed class AddBankAccount
         public bool IsDefault { get; set; }
         public string Status { get; set; } = string.Empty;
         public bool Notification { get; set; }
+        public string CurrentStage { get; set; } = string.Empty;
+        public int CurrentStageValue { get; set; }
+        public string NextStage { get; set; } = string.Empty;
+        public bool IsOnboarding { get; set; }
     }
 
     public sealed class Handler
         : IRequestHandler<Command, BaseResult<AddBankAccountDto>>
     {
-        private const int MaxBankAccountsPerUser = 10;
+        private const int MaxBankAccountsPerUser = 5;
 
         private readonly IUnitOfWork _unitOfWork;
         private readonly IPaystackService _paystackService;
@@ -104,35 +107,44 @@ public sealed class AddBankAccount
 
             if (user is null)
                 return new BaseResult<AddBankAccountDto>(HttpStatusCode.Unauthorized, "User not found.");
+            
+            var currentStage = user.OnboardingStage;
+            var isOnboarding = currentStage == OnboardingStage.Verify;
+            var isAddBank    = currentStage == OnboardingStage.Completed;
 
-            var permissions = user.GetUserPermissions();
-
-            if (!permissions.CanPerformSensitiveOperations)
+            if (isAddBank)
             {
-                op.Warning(
-                    $"Sensitive-operation gate blocked AddBankAccount for user {request.UserPublicId}. " +
-                    $"Status: {permissions.StatusLabel}, Reason: {permissions.RestrictionReason}");
+            
+                var permissions = user.GetUserPermissions();
 
-                var userMessage = string.IsNullOrWhiteSpace(permissions.StatusDescription)
-                    ? "Your account is currently restricted from performing this operation. Please contact support."
-                    : permissions.StatusDescription;
+                if (!permissions.CanPerformSensitiveOperations)
+                {
+                    op.Warning(
+                        $"Sensitive-operation gate blocked AddBankAccount for user {request.UserPublicId}. " +
+                        $"Status: {permissions.StatusLabel}, Reason: {permissions.RestrictionReason}");
 
-                return new BaseResult<AddBankAccountDto>(
-                    HttpStatusCode.Locked,
-                    userMessage);
-            }
+                    var userMessage = string.IsNullOrWhiteSpace(permissions.StatusDescription)
+                        ? "Your account is currently restricted from performing this operation. Please contact support."
+                        : permissions.StatusDescription;
 
-            var (challengeValid, challengeMessage) = await _pinChallenge.ValidateAsync(
-                request.UserPublicId,
-                PinChallengeType.AddBankAccount,
-                cancellationToken);
+                    return new BaseResult<AddBankAccountDto>(
+                        HttpStatusCode.Locked,
+                        userMessage);
+                }
 
-            if (!challengeValid)
-            {
-                op.Warning($"PIN challenge validation failed: {challengeMessage}");
-                return new BaseResult<AddBankAccountDto>(
-                    HttpStatusCode.BadRequest,
-                    challengeMessage);
+                var (challengeValid, challengeMessage) = await _pinChallenge.ValidateAsync(
+                    request.UserPublicId,
+                    PinChallengeType.AddBankAccount,
+                    cancellationToken);
+
+                if (!challengeValid)
+                {
+                    op.Warning($"PIN challenge validation failed: {challengeMessage}");
+                    return new BaseResult<AddBankAccountDto>(
+                        HttpStatusCode.BadRequest,
+                        challengeMessage);
+                }
+
             }
 
             var accountNumber = request.AccountNumber.Trim();
@@ -190,7 +202,7 @@ public sealed class AddBankAccount
                 .ToListAsync(cancellationToken);
 
             var existingAccount = userAccounts
-                .FirstOrDefault(x => x.AccountNumber == accountNumber);
+                .FirstOrDefault(x => x.AccountNumber == accountNumber && x.BankCode == bankCode);
 
             if (existingAccount is not null && !existingAccount.IsDeleted)
             {
@@ -280,6 +292,13 @@ public sealed class AddBankAccount
                 await _unitOfWork.AddAsync(bankAccount, cancellationToken);
             }
 
+            if (isOnboarding)
+            {
+                user.OnboardingStage = OnboardingStage.Pin;
+                _unitOfWork.Update(user);
+            }
+
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             await _cacheService.DeleteAsync(
@@ -323,6 +342,10 @@ public sealed class AddBankAccount
                     IsDefault = bankAccount.IsDefault,
                     Status = bankAccount.Status.ToString(),
                     Notification = true,
+                    IsOnboarding = isOnboarding,
+                    CurrentStage = OnboardingStage.Bank.ToString(),
+                    CurrentStageValue = (int)OnboardingStage.Bank,
+                    NextStage = OnboardingStage.Pin.ToString(),
                 });
         }
     }

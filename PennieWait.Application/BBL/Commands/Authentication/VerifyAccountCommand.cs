@@ -240,7 +240,7 @@ public sealed class VerifyAccountCommand
                         _jwtTokenGenerator.AccessTokenExpiryMinutes),
                     CurrentStage = OnboardingStage.Verify.ToString(),
                     CurrentStageValue = (int)OnboardingStage.Verify,
-                    NextStage = OnboardingStage.Pin.ToString(),
+                    NextStage = OnboardingStage.Bank.ToString(),
                     VirtualAccount = new VirtualAccountDto
                     {
                         AccountNumber = virtualAccount.AccountNumber,
