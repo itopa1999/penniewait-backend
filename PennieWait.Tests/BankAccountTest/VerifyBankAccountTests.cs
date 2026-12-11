@@ -2,11 +2,8 @@ using System.Net;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PennieWait.Application.BBL.Commands.BanksAccount;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Payment;
-using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
-using PennieWait.Application.Extensions;
 
 namespace PennieWait.Tests.BankAccountTest;
 
@@ -24,12 +21,24 @@ public sealed class VerifyBankAccountTests : BaseTest
     private VerifyBankAccount.Handler CreateHandler()
     {
         if (!_userMissing && !Context.Set<User>().Any(x => x.PublicId == UserPublicId))
-            DomainUserTestHelper.Ensure(Context, UserPublicId);
+            EnsureTestUser();
 
         return new VerifyBankAccount.Handler(
             _paystack.Object,
             UnitOfWork,
             Mock.Of<ILogger<VerifyBankAccount.Handler>>());
+    }
+
+    private User EnsureTestUser(UserAccountStatus status = UserAccountStatus.Active)
+    {
+        var user = DomainUserTestHelper.Ensure(
+            Context,
+            UserPublicId,
+            status,
+            firstName: "Lucky");
+        user.LastName = "Starboy";
+        Context.SaveChanges();
+        return user;
     }
 
     private VerifyBankAccount.Command CreateCommand(
@@ -53,9 +62,7 @@ public sealed class VerifyBankAccountTests : BaseTest
     {
         _ = statusLabel;
         _ = statusDescription;
-        var user = DomainUserTestHelper.Ensure(
-            Context,
-            UserPublicId,
+        var user = EnsureTestUser(
             canPerformSensitiveOperations
                 ? UserAccountStatus.Active
                 : UserAccountStatus.Restricted);
@@ -282,13 +289,14 @@ public sealed class VerifyBankAccountTests : BaseTest
     public async Task Handle_WithValidRequest_UsesResolvedAccountName_NotRequest()
     {
         await SeedBankAsync();
-        SetupPaystackResolve(accountName: "RESOLVED NAME FROM PAYSTACK");
+        const string resolvedAccountName = "Lucky Starboy from Paystack";
+        SetupPaystackResolve(accountName: resolvedAccountName);
 
         var handler = CreateHandler();
         var result = await handler.Handle(CreateCommand(), default);
 
         Assert.NotNull(result.Data);
-        Assert.Equal("RESOLVED NAME FROM PAYSTACK", result.Data!.AccountName);
+        Assert.Equal(resolvedAccountName, result.Data!.AccountName);
     }
 
     [Fact]
