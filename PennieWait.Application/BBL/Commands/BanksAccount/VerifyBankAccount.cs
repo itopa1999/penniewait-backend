@@ -163,6 +163,32 @@ public sealed class VerifyBankAccount
                     "Unable to verify bank account. Please check the account details.");
             }
 
+            var hasUserNames =
+                !string.IsNullOrWhiteSpace(user.FirstName) ||
+                !string.IsNullOrWhiteSpace(user.LastName) ||
+                !string.IsNullOrWhiteSpace(user.OtherNames);
+
+            if (hasUserNames &&
+                !NameMatchesUser(account.AccountName, user.FirstName, user.LastName, user.OtherNames))
+            {
+                op.Warning(
+                    $"Account name mismatch for user {request.UserPublicId}. " +
+                    $"ResolvedName: {account.AccountName}, " +
+                    $"UserNames: {user.FirstName} {user.LastName} {user.OtherNames}");
+
+                return new BaseResult<VerifyBankAccountDto>(
+                    HttpStatusCode.BadRequest,
+                    "This bank account does not match your name. " +
+                    "Please use an account registered in your own name.");
+            }
+
+            if (!hasUserNames)
+            {
+                op.Warning(
+                    $"User {request.UserPublicId} has no names on profile; " +
+                    "skipping account name match check.");
+            }
+
             op.Success(
                 $"Bank account verified. Account: {account.AccountNumber}, Bank: {bank.Name}.");
 
@@ -177,6 +203,44 @@ public sealed class VerifyBankAccount
                     BankCode = bank.Code,
                     IsOnboarding = isOnboarding,
                 });
+        }
+
+        private static bool NameMatchesUser(
+            string accountName,
+            string? firstName,
+            string? lastName,
+            string? otherNames)
+        {
+            if (string.IsNullOrWhiteSpace(accountName))
+                return false;
+
+            var accountTokens = Tokenize(accountName);
+            if (accountTokens.Count == 0)
+                return false;
+
+            var userTokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var token in Tokenize(firstName)) userTokens.Add(token);
+            foreach (var token in Tokenize(lastName))  userTokens.Add(token);
+            foreach (var token in Tokenize(otherNames)) userTokens.Add(token);
+
+            if (userTokens.Count == 0)
+                return false;
+
+            return userTokens.Any(t => accountTokens.Contains(t));
+        }
+
+        private static HashSet<string> Tokenize(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            var tokens = value
+                .Trim()
+                .ToUpperInvariant()
+                .Split(new[] { ' ', '-', '.', ',', '\t' },
+                       StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            return new HashSet<string>(tokens, StringComparer.OrdinalIgnoreCase);
         }
     }
 }

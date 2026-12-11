@@ -204,3 +204,17 @@ jobs:
           echo "🔀 Enabling auto-merge on PR #$PR_NUMBER..."
           gh pr merge "$PR_NUMBER" --auto --merge --delete-branch=false || \
             echo "⚠️  Auto-merge could not be enabled (see notes in the workflow)."
+
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/bluemarina-api:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/bluemarina-api:latest
