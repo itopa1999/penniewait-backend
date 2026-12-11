@@ -74,6 +74,7 @@ public sealed class AddBankAccountTests : BaseTestWithPinChallenge
             canPerformSensitiveOperations
                 ? UserAccountStatus.Active
                 : UserAccountStatus.Restricted);
+        user.OnboardingStage = OnboardingStage.Completed;
         if (Enum.TryParse<AccountRestrictionReason>(restrictionReason, out var reason))
             user.RestrictionReason = reason;
         Context.SaveChanges();

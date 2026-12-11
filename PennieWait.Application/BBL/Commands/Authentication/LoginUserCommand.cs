@@ -283,7 +283,8 @@ public sealed class LoginUserCommand
             var next = stage switch
             {
                 OnboardingStage.Register => OnboardingStage.Verify,
-                OnboardingStage.Verify => OnboardingStage.Pin,
+                OnboardingStage.Verify => OnboardingStage.Bank,
+                OnboardingStage.Bank => OnboardingStage.Pin,
                 OnboardingStage.Pin => OnboardingStage.Agreement,
                 OnboardingStage.Agreement => OnboardingStage.Privacy,
                 OnboardingStage.Privacy => OnboardingStage.Terms,

@@ -16,22 +16,23 @@ public class PlatformValidationMiddleware
         Platforms.Swagger
     };
 
-    private static readonly string[] ExternalPaths = 
-    { 
-        "/api/v1/webhooks",
+    private static readonly string[] ExternalPaths =
+    {
+        "/api/v1/webhook",
         "/api/v1/bank-account/payment/callback"
     };
 
-    private static readonly string[] InternalPaths = 
-    { 
-        "/health", 
-        "/swagger", 
+    private static readonly string[] InternalPaths =
+    {
+        "/health",
+        "/swagger",
         "/hangfire",
-        "api/v1/auth/verify-account",
-        "api/v1/trustee/wallets/accept/invitation",
-        "api/v1/trustee/wallets/decline/invitation/",
-        "api/v1/trustee/wallets/release/",
-        "api/v1/trustee/wallets/release/validation",
+        "/api/v1/auth/verify-account",
+        "/api/v1/trustee/wallets/accept/invitation",
+        "/api/v1/trustee/wallets/decline/invitation",
+        "/api/v1/trustee/wallets/release",
+        "/api/v1/trustee/wallets/validate/invitation",
+        "/api/v1/trustee/wallets/release/validate"
     };
 
     public PlatformValidationMiddleware(RequestDelegate next)
@@ -45,15 +46,14 @@ public class PlatformValidationMiddleware
 
         if (MatchesPath(path, ExternalPaths))
         {
-            context.Items["Platform"] = Platforms.External; 
+            context.Items["Platform"] = Platforms.External;
             await _next(context);
             return;
         }
 
         if (MatchesPath(path, InternalPaths))
         {
-    
-            context.Items["Platform"] = Platforms.Internal; 
+            context.Items["Platform"] = Platforms.Internal;
             await _next(context);
             return;
         }
@@ -81,7 +81,13 @@ public class PlatformValidationMiddleware
     {
         foreach (var prefix in prefixes)
         {
-            if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            var normalizedPath = path.TrimEnd('/');
+            var normalizedPrefix = prefix.TrimEnd('/');
+
+            if (normalizedPath.Equals(normalizedPrefix, StringComparison.OrdinalIgnoreCase)
+                || normalizedPath.StartsWith(
+                    normalizedPrefix + "/",
+                    StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -97,9 +103,9 @@ public class PlatformValidationMiddleware
         var result = new BaseResult(
             statusCode: HttpStatusCode.BadRequest,
             message: message
-        ) 
-        { 
-            Platform = "Unknown" 
+        )
+        {
+            Platform = "Unknown"
         };
 
         await context.Response.WriteAsJsonAsync(result);

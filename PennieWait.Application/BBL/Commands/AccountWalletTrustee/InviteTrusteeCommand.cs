@@ -50,6 +50,8 @@ public sealed class InviteTrusteeCommand
     public sealed class Handler
         : IRequestHandler<Command, BaseResult<InviteTrusteeResponseDto>>
     {
+        private const int MaxTrustees = 5;
+
         private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<Handler> _logger;
         private readonly INotificationQueue _notificationQueue;
@@ -156,6 +158,24 @@ public sealed class InviteTrusteeCommand
                     HttpStatusCode.Conflict,
                     "An invitation is already pending for this email. " +
                     "Use the resend endpoint if you need to send it again.");
+            }
+
+            var activeTrusteeCount = await _unitOfWork.Query<WalletTrustee>()
+                .AsNoTracking()
+                .CountAsync(
+                    x => x.OwnerPublicId == request.UserPublicId &&
+                          x.Status == WalletTrusteeStatus.Verified,
+                    cancellationToken);
+
+            if (activeTrusteeCount >= MaxTrustees)
+            {
+                op.Warning(
+                    $"Trustee limit reached. ActiveTrustees: {activeTrusteeCount}, " +
+                    $"Max: {MaxTrustees}");
+                return new BaseResult<InviteTrusteeResponseDto>(
+                    HttpStatusCode.Conflict,
+                    $"You can only have up to {MaxTrustees} trustees. " +
+                    "Remove an existing trustee before inviting someone new.");
             }
 
             var rawToken = TrusteeTokenHelper.Generate();

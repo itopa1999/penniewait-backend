@@ -4,13 +4,13 @@ using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using PennieWait.Application.Interfaces.Identity;
 using PennieWait.Application.Interfaces.Payment;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Domain.Entities;
 using PennieWait.Shared.Logging;
 using PennieWait.Shared.Common.Results;
 using PennieWait.Application.Extensions;
+using PennieWait.Domain.Enums;
 namespace PennieWait.Application.BBL.Commands.BanksAccount;
 
 public sealed class VerifyBankAccount
@@ -33,6 +33,8 @@ public sealed class VerifyBankAccount
         public string AccountName { get; set; } = string.Empty;
         public string BankInstitution { get; set; } = string.Empty;
         public string BankCode { get; init; } = string.Empty;
+        public bool   IsOnboarding    { get; set; }
+
     }
 
     public sealed class Handler : IRequestHandler<Command, BaseResult<VerifyBankAccountDto>>
@@ -75,21 +77,29 @@ public sealed class VerifyBankAccount
             if (user is null)
                 return new BaseResult<VerifyBankAccountDto>(HttpStatusCode.Unauthorized, "User not found.");
 
-            var permissions = user.GetUserPermissions();
+            var currentStage = user.OnboardingStage;
+            var isOnboarding = currentStage == OnboardingStage.Verify;
+            var isAddBank    = currentStage == OnboardingStage.Completed;
 
-            if (!permissions.CanPerformSensitiveOperations)
+            if (isAddBank)
             {
-                op.Warning(
-                    $"Sensitive-operation gate blocked VerifyBankAccount for user {request.UserPublicId}. " +
-                    $"Status: {permissions.StatusLabel}, Reason: {permissions.RestrictionReason}");
+              
+                var permissions = user.GetUserPermissions();
 
-                var userMessage = string.IsNullOrWhiteSpace(permissions.StatusDescription)
-                    ? "Your account is currently restricted from performing this operation. Please contact support."
-                    : permissions.StatusDescription;
+                if (!permissions.CanPerformSensitiveOperations)
+                {
+                    op.Warning(
+                        $"Sensitive-operation gate blocked VerifyBankAccount for user {request.UserPublicId}. " +
+                        $"Status: {permissions.StatusLabel}, Reason: {permissions.RestrictionReason}");
 
-                return new BaseResult<VerifyBankAccountDto>(
-                    HttpStatusCode.Locked,
-                    userMessage);
+                    var userMessage = string.IsNullOrWhiteSpace(permissions.StatusDescription)
+                        ? "Your account is currently restricted from performing this operation. Please contact support."
+                        : permissions.StatusDescription;
+
+                    return new BaseResult<VerifyBankAccountDto>(
+                        HttpStatusCode.Locked,
+                        userMessage);
+                }
             }
 
             if (string.IsNullOrWhiteSpace(request.AccountNumber))
@@ -165,6 +175,7 @@ public sealed class VerifyBankAccount
                     AccountName = account.AccountName,
                     BankInstitution = bank.Name,
                     BankCode = bank.Code,
+                    IsOnboarding = isOnboarding,
                 });
         }
     }

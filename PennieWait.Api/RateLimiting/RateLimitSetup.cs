@@ -81,7 +81,6 @@ public static class RateLimitSetup
             ? $"user:{userPublicId}"
             : $"ip:{httpContext.Connection.RemoteIpAddress}";
 
-        Console.WriteLine($"permitLimit={permitLimit} window={window.TotalSeconds}s");
 
         return RateLimitPartition.GetFixedWindowLimiter(
             partitionKey,

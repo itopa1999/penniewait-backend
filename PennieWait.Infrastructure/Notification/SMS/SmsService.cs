@@ -1,23 +1,25 @@
-using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PennieWait.Application.ExternalAPI;
 using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Shared.Logging;
 namespace PennieWait.Infrastructure.Notification.SMS;
 
 public sealed class SmsService : ISmsService
 {
-    private readonly IHttpClientFactory _httpClientFactory;
+    private static readonly TimeSpan ExternalServiceTimeout = TimeSpan.FromSeconds(15);
+
+    private readonly IExternalApiClient _externalApiClient;
     private readonly TermiiSettings _settings;
     private readonly ILogger<SmsService> _logger;
 
     public SmsService(
-        IHttpClientFactory httpClientFactory,
+        IExternalApiClient externalApiClient,
         IOptions<TermiiSettings> settings,
         ILogger<SmsService> logger)
     {
-        _httpClientFactory = httpClientFactory;
+        _externalApiClient = externalApiClient;
         _settings = settings.Value;
         _logger = logger;
     }
@@ -67,36 +69,35 @@ public sealed class SmsService : ISmsService
             ApiKey = _settings.ApiKey,
         };
 
-        var client = _httpClientFactory.CreateClient("Termii");
         var endpoint = $"{_settings.BaseUrl.TrimEnd('/')}/api/sms/send";
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(ExternalServiceTimeout);
 
-        var response = await client.PostAsJsonAsync(endpoint, payload, cancellationToken);
+        var result = await _externalApiClient.PostAsync<TermiiSendRequest, TermiiSendResponse>(
+            endpoint,
+            payload,
+            headers: null,
+            timeoutCts.Token);
 
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        if (!response.IsSuccessStatusCode)
+        if (result is null || string.IsNullOrWhiteSpace(result.MessageId))
         {
-            op.Error($"Termii returned HTTP {(int)response.StatusCode}: {body}");
-            throw new HttpRequestException(
-                $"Termii SMS send failed with status {(int)response.StatusCode}.");
+            op.Error($"Termii returned an invalid response: MessageId is missing.");
+            throw new InvalidOperationException(
+                "Termii SMS send failed: invalid response from provider.");
         }
 
-        var result = System.Text.Json.JsonSerializer
-            .Deserialize<TermiiSendResponse>(body);
-
-        if (result is null
-            || string.IsNullOrWhiteSpace(result.MessageId)
-            || (!string.IsNullOrWhiteSpace(result.Message)
-                && !result.Message.Contains("Success", StringComparison.OrdinalIgnoreCase)))
+        if (!string.IsNullOrWhiteSpace(result.Message)
+            && !result.Message.Contains("Success", StringComparison.OrdinalIgnoreCase))
         {
-            op.Error($"Termii rejected the send: {result?.Message ?? body}");
+            op.Error($"Termii rejected the send: {result.Message}");
             throw new InvalidOperationException(
-                $"Termii SMS send rejected: {result?.Message ?? "unknown response"}");
+                $"Termii SMS send rejected: {result.Message}");
         }
 
         op.Success(
             $"SMS sent to {normalized}. " +
-            $"MessageId: {result.MessageId}, Balance: {result.Balance?.ToString() ?? "n/a"}.");
+            $"MessageId: {result.MessageId}");
     }
 
     private static string BuildMessage(string otp, string purpose)
@@ -111,38 +112,28 @@ public sealed class SmsService : ISmsService
                 _ => "verification",
             };
 
-        return $"Your PENNIEWAIT {purposeLabel} code is {otp}. " +
-               "It expires in 2 minutes. Never share this code with anyone.";
+        return $"Your PENNIEWAIT {purposeLabel} code is {otp}.";
     }
 
-    /// <summary>
-    /// Converts a stored phone number to Termii's expected format.
-    /// Accepts: +2348064160380, 2348064160380, 08064160380, 8064160380.
-    /// Returns: 2348064160380 (or null if the input isn't a Nigerian number).
-    /// </summary>
     private static string? NormalizePhoneNumber(string phone)
     {
         var digits = new string(phone.Where(char.IsDigit).ToArray());
 
-        // +234...  →  234...   (13 digits, already correct)
         if (digits.StartsWith("234") && digits.Length == 13)
         {
             return digits;
         }
 
-        // 0XXXXXXXXXX  →  234XXXXXXXXXX  (11 digits starting with 0)
         if (digits.StartsWith('0') && digits.Length == 11)
         {
             return "234" + digits[1..];
         }
 
-        // XXXXXXXXXX  →  234XXXXXXXXXX  (10 digits, no leading 0)
         if (!digits.StartsWith('0') && digits.Length == 10)
         {
             return "234" + digits;
         }
 
-        // Anything else isn't a valid Nigerian mobile number.
         return null;
     }
 
@@ -161,7 +152,7 @@ public sealed class SmsService : ISmsService
         public string Type { get; set; } = "plain";
 
         [JsonPropertyName("channel")]
-        public string Channel { get; set; } = "dnd";
+        public string Channel { get; set; } = "generic";
 
         [JsonPropertyName("api_key")]
         public string ApiKey { get; set; } = string.Empty;

@@ -94,7 +94,6 @@ public sealed class SetPinCommand
                     "PIN must contain only digits.");
             }
 
-            // "Get me" — resolve the current user (includes OnboardingStage).
             var user = await _unitOfWork.Query<User>()
                 .AsNoTracking()
                 .Where(x => x.PublicId == request.UserPublicId)
