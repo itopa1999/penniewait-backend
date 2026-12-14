@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Net;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ public sealed class GetUserBankAccount
 {
     public sealed class Query : IRequest<BaseResult<UserBankAccountsDto>>
     {
+        [Required]
         public string UserId { get; init; } = string.Empty;
     }
 

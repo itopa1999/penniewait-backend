@@ -1,6 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using System.Net;
 using MediatR;
-using PennieWait.Application.Interfaces.Admin;
+using Microsoft.EntityFrameworkCore;
+using PennieWait.Application.Interfaces.Identity;
+using PennieWait.Application.Interfaces.Persistence;
+using PennieWait.Domain.Entities;
+using PennieWait.Domain.Enums;
 using PennieWait.Shared.Common.Results;
 
 namespace PennieWait.Application.BBL.Queries.Admin.UserQuery;
@@ -9,25 +14,30 @@ public sealed class GetUserDetails
 {
     public sealed class Query : IRequest<BaseResult<UserDetailsDto>>
     {
+        [Required]
         public string UserId { get; init; } = string.Empty;
     }
 
     public sealed class Handler : IRequestHandler<Query, BaseResult<UserDetailsDto>>
     {
-        private readonly IAdminIdentityService _adminIdentityService;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IIdentityService _identityService;
 
-        public Handler(IAdminIdentityService adminIdentityService)
+        public Handler(IUnitOfWork unitOfWork, IIdentityService identityService)
         {
-            _adminIdentityService = adminIdentityService;
+            _unitOfWork = unitOfWork;
+            _identityService = identityService;
         }
 
         public async Task<BaseResult<UserDetailsDto>> Handle(
             Query request,
             CancellationToken cancellationToken)
         {
-            var user = await _adminIdentityService.GetByPublicIdAsync(
-                request.UserId,
-                cancellationToken);
+            var user = await _unitOfWork.Query<User>()
+                .AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(u => u.PublicId == request.UserId)
+                .FirstOrDefaultAsync(cancellationToken);
 
             if (user is null)
             {
@@ -38,6 +48,14 @@ public sealed class GetUserDetails
                 );
             }
 
+            var roleNames = await _identityService.GetRolesAsync(user.UserId, cancellationToken);
+
+            var roles = roleNames.Select(name => new UserRoleDto
+            {
+                Id = name,
+                Name = name
+            }).ToList();
+
             var data = new UserDetailsDto
             {
                 Overview = new UserOverviewDto
@@ -46,19 +64,19 @@ public sealed class GetUserDetails
                     PublicId = user.PublicId,
                     FirstName = user.FirstName,
                     LastName = user.LastName,
-                    FullName = user.FullName,
+                    FullName = string.Join(" ", new[] { user.FirstName, user.OtherNames, user.LastName }.Where(v => !string.IsNullOrWhiteSpace(v))),
                     Email = user.Email,
                     ProfilePicture = user.ProfilePicture,
-                    UserAccountStatus = user.AccountStatus,
+                    UserAccountStatus = user.AccountStatus.ToString(),
                     Balance = new UserMoneyDto
                     {
-                        Amount = user.Balance,
-                        Currency = user.BalanceCurrency
+                        Amount = user.Balance.ToDecimal(),
+                        Currency = user.Balance.Currency
                     },
-                    Roles = user.Roles,
+                    Roles = roles,
                     IsRestricted = user.RestrictionReason != null
-                                   && user.RestrictionReason != "None",
-                    RestrictionReason = user.RestrictionReason,
+                                   && user.RestrictionReason != AccountRestrictionReason.None,
+                    RestrictionReason = user.RestrictionReason?.ToString(),
                     RestrictionReasonDetails = user.RestrictionReasonDetails
                 },
 
@@ -70,16 +88,16 @@ public sealed class GetUserDetails
                     Email = user.Email,
                     PhoneNumber = user.PhoneNumber,
                     ProfilePicture = user.ProfilePicture,
-                    Roles = user.Roles,
+                    Roles = roles,
                     PublicId = user.PublicId,
                     EmailConfirmed = user.EmailConfirmed,
                     PhoneNumberConfirmed = user.PhoneNumberConfirmed,
-                    BvnVerified = user.BvnVerified
+                    BvnVerified = !string.IsNullOrEmpty(user.BvnHash)
                 },
 
                 Restriction = new UserRestrictionDto
                 {
-                    Reason = user.RestrictionReason ?? string.Empty,
+                    Reason = user.RestrictionReason?.ToString() ?? string.Empty,
                     Details = user.RestrictionReasonDetails,
                     RestrictedAt = user.RestrictedAt,
                     RestrictedBy = user.RestrictedBy,
@@ -102,7 +120,7 @@ public sealed class GetUserDetails
                 {
                     TransactionPin = new UserTransactionPinDto
                     {
-                        IsSet = user.TransactionPinIsSet,
+                        IsSet = !string.IsNullOrEmpty(user.TransactionPinHash),
                         SetAt = user.TransactionPinSetAt,
                         ChangedAt = user.TransactionPinChangedAt,
                         ResetAt = user.TransactionPinResetAt
@@ -112,8 +130,8 @@ public sealed class GetUserDetails
 
                 Account = new UserAccountDto
                 {
-                    UserAccountStatus = user.AccountStatus,
-                    OnboardingStage = user.OnboardingStage
+                    UserAccountStatus = user.AccountStatus.ToString(),
+                    OnboardingStage = user.OnboardingStage.ToString()
                 },
 
                 Notifications = new AdminUserNotificationsDto
@@ -149,6 +167,12 @@ public sealed record UserMoneyDto
 {
     public decimal Amount { get; init; }
     public string Currency { get; init; } = "NGN";
+}
+
+public sealed record UserRoleDto
+{
+    public string Id { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
 }
 
 public sealed record UserOverviewDto

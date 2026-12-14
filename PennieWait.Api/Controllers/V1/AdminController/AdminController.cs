@@ -18,6 +18,16 @@ using static PennieWait.Application.BBL.Queries.Admin.UserQuery.GetUsers;
 using Microsoft.AspNetCore.Authorization;
 using PennieWait.Shared.Constants;
 using PennieWait.Api.Filters;
+using PennieWait.Application.BBL.Queries.Admin.WalletQuery;
+using static PennieWait.Application.BBL.Queries.Admin.WalletQuery.GetWallets;
+using PennieWait.Domain.Enums;
+using static PennieWait.Application.BBL.Queries.Admin.WalletQuery.GetWalletDetail;
+using static PennieWait.Application.BBL.Queries.Admin.UserQuery.GetUserPayout;
+using static PennieWait.Application.BBL.Queries.Admin.WalletQuery.GetWalletTransaction;
+using static PennieWait.Application.BBL.Queries.AccountWallet.GetWalletPayouts;
+using static PennieWait.Application.BBL.Queries.Admin.WalletQuery.GetWalletRule;
+using static PennieWait.Application.BBL.Queries.Admin.WalletQuery.GetWalletRelease;
+using static PennieWait.Application.BBL.Queries.Admin.WalletQuery.GetWalletRenewal;
 namespace PennieWait.Api.Controllers.V1.AdminController;
 
 [ApiController]
@@ -59,7 +69,7 @@ public class AdminController(
 
     [HttpGet("users-wallets")]
     //[EnableRateLimiting(RateLimitPolicies.Read)]
-    [ProducesResponseType(typeof(BaseResult<UserDetailsDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult<BasePaginationResponse<UserDetailsDto>>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     public async Task<IActionResult> GetUserWallets(
         [FromQuery] GetUserWallets.Query query,
@@ -71,7 +81,7 @@ public class AdminController(
 
     [HttpGet("users-bankaccounts")]
     //[EnableRateLimiting(RateLimitPolicies.Read)]
-    [ProducesResponseType(typeof(BaseResult<UserDetailsDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult<BasePaginationResponse<UserDetailsDto>>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     public async Task<IActionResult> GetUserBankAccount(
         [FromQuery] GetUserBankAccount.Query query,
@@ -83,7 +93,7 @@ public class AdminController(
 
     [HttpGet("users-transactions")]
     //[EnableRateLimiting(RateLimitPolicies.Read)]
-    [ProducesResponseType(typeof(BaseResult<UserDetailsDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult<BasePaginationResponse<UserDetailsDto>>), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
     public async Task<IActionResult> GetUserTransactions(
         [FromQuery] GetUserTransactions.Query query,
@@ -92,6 +102,109 @@ public class AdminController(
         var result = await _mediator.Send(query, cancellationToken);
         return StatusCode((int)result.StatusCode, result);
     }
+
+    [HttpGet("users-payouts")]
+    //[EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<BasePaginationResponse<UserPayoutDto>>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetUserPayouts(
+        [FromQuery] GetUserPayout.Query query,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(query, cancellationToken);
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+    [HttpGet("wallets")]
+    //[EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<BasePaginationResponse<GetWalletsDto>>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetWallets(
+        [FromQuery] GetWallets.Query query,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(query, cancellationToken);
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+    [HttpGet("wallet-details")]
+    //[EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<WalletDetailDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetWallet(
+        [FromQuery] GetWalletDetail.Query query,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(query, cancellationToken);
+
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+    [HttpGet("wallet-transactions")]
+    //[EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<BasePaginationResponse<WalletTransactionDto>>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetWalletTransactions(
+        [FromQuery] GetWalletTransaction.Query query,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(query, cancellationToken);
+
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+    [HttpGet("wallet-payouts")]
+    //[EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<BasePaginationResponse<WalletPayoutDto>>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetWalletPayouts(
+        [FromQuery] GetWalletPayout.Query query,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(query, cancellationToken);
+
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+    [HttpGet("wallet-rules")]
+    //[EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<WalletRuleDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetWalletRules(
+        [FromQuery] GetWalletRule.Query query,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(query, cancellationToken);
+
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+    [HttpGet("wallet-releases")]
+    //[EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<WalletReleasesDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetWalletReleases(
+        [FromQuery] GetWalletRelease.Query query,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(query, cancellationToken);
+
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+    [HttpGet("wallet-renewals")]
+    //[EnableRateLimiting(RateLimitPolicies.Read)]
+    [ProducesResponseType(typeof(BaseResult<WalletRenewalDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> GetWalletRenewals(
+        [FromQuery] GetWalletRenewal.Query query,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(query, cancellationToken);
+
+        return StatusCode((int)result.StatusCode, result);
+    }
+
 
     [HttpGet("feature-flags")]
     //[EnableRateLimiting(RateLimitPolicies.Read)]

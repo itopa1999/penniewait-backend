@@ -22,8 +22,6 @@ using StackExchange.Redis;
 using PennieWait.Infrastructure.ExternalAPI;
 using PennieWait.Application.ExternalAPI;
 using PennieWait.Infrastructure.Persistence.Seeding;
-using PennieWait.Application.Interfaces.Admin;
-using PennieWait.Infrastructure.AdminServices;
 
 namespace PennieWait.Infrastructure;
 
@@ -92,10 +90,6 @@ public static class DependencyInjection
         services.AddNotificationServices(configuration);
         services.AddSingleton<TemplateRenderer>();
         services.AddSingleton(new SensitiveIdentifierHasher(hmacKey));
-
-
-        // ADMIN DEPENDENCY INJECTION
-        services.AddScoped<IAdminIdentityService, AdminIdentityService>();
 
         services.Configure<ExternalApiSettings>(
             configuration.GetSection(ExternalApiSettings.SectionName));
