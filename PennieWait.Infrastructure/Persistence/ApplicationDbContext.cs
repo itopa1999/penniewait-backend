@@ -51,6 +51,7 @@ public class ApplicationDbContext
     public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
     public DbSet<UserConsent> UserConsents => Set<UserConsent>();
     public DbSet<RequestProfileChange> RequestProfileChanges => Set<RequestProfileChange>();
+    public DbSet<TwoFactorAuth> TwoFactorAuths => Set<TwoFactorAuth>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
