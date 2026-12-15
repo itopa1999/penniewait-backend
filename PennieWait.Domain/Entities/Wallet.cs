@@ -73,6 +73,7 @@ public class Wallet : BaseEntity
     public WalletCategory Category { get; set; } = null!;
     public SavingsCircle? SavingsCircle { get; set; }
     public BankAccount? BankAccount { get; set; }
+    public User? User { get; set; }
     public UtilityType? UtilityType { get; set; }
     public string? UtilityConfigJson { get; set; }
 

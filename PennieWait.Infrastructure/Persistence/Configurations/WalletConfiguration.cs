@@ -151,6 +151,12 @@ public class WalletConfiguration : IEntityTypeConfiguration<Wallet>
             .HasForeignKey<WalletRule>(x => x.WalletId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserPublicId)
+            .HasPrincipalKey(x => x.PublicId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.HasMany(x => x.ScheduledReleases)
             .WithOne()
             .HasForeignKey(x => x.WalletId)

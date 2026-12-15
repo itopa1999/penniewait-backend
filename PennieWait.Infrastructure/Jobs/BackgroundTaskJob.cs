@@ -158,7 +158,7 @@ public sealed class BackgroundTaskJob
 
         try
         {
-            var debituser = await _context.UserDetails.FirstOrDefaultAsync(x=>x.PublicId == UserPublicId, cancellationToken);
+            var debituser = await _context.UserDetails.FirstOrDefaultAsync(x => x.PublicId == UserPublicId, cancellationToken);
             var balanceDebited = await _identityService.DebitBalanceAsync(debituser!, TotalUpfrontCharge, cancellationToken);
 
             if (!balanceDebited)
@@ -213,15 +213,18 @@ public sealed class BackgroundTaskJob
                 await _context.SaveChangesAsync(cancellationToken);
             }
 
+            var debitLedgerEntries = new List<LedgerEntry>();
             foreach (var transaction in debitTransactions)
             {
-                _context.LedgerEntries.Add(new LedgerEntry
+                var entry = new LedgerEntry
                 {
                     WalletId = null,
                     TransactionId = transaction.Id,
                     Amount = transaction.Amount,
                     IsCredit = false
-                });
+                };
+                debitLedgerEntries.Add(entry);
+                _context.LedgerEntries.Add(entry);
             }
 
             var wallet = new Wallet
@@ -254,6 +257,22 @@ public sealed class BackgroundTaskJob
             }
 
             await _context.SaveChangesAsync(cancellationToken);
+
+            if (debitTransactions.Count > 0)
+            {
+                foreach (var transaction in debitTransactions)
+                {
+                    transaction.WalletId = wallet.Id;
+                }
+
+                foreach (var entry in debitLedgerEntries)
+                {
+                    entry.WalletId = wallet.Id;
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+
             await tx.CommitAsync(cancellationToken);
 
             var user = await _context.UserDetails.AsNoTracking()

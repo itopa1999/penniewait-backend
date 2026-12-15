@@ -1920,9 +1920,6 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Property<int>("PenaltyAmountFrom")
                         .HasColumnType("integer");
 
-                    b.Property<long?>("PoolBankAccountId")
-                        .HasColumnType("bigint");
-
                     b.Property<int>("RotationStrategy")
                         .HasColumnType("integer");
 
@@ -2175,6 +2172,80 @@ namespace PennieWait.Infrastructure.Migrations
                         .HasDatabaseName("IX_transactions_UserPublicId_CreatedAt_Id");
 
                     b.ToTable("transactions", (string)null);
+                });
+
+            modelBuilder.Entity("PennieWait.Domain.Entities.TwoFactorAuth", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset?>("ChallengeExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChallengeKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("EnabledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTimeOffset?>("LastVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("SecretKeyEncrypted")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserPublicId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserPublicId", "Method")
+                        .IsUnique();
+
+                    b.ToTable("two_factor_auth");
                 });
 
             modelBuilder.Entity("PennieWait.Domain.Entities.User", b =>
@@ -3384,6 +3455,13 @@ namespace PennieWait.Infrastructure.Migrations
                         .HasForeignKey("SavingsCircleId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("PennieWait.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserPublicId")
+                        .HasPrincipalKey("PublicId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .IsRequired();
+
                     b.HasOne("PennieWait.Domain.Entities.WalletTrustee", "Trustee")
                         .WithMany()
                         .HasForeignKey("WalletTrusteeId")
@@ -3396,6 +3474,8 @@ namespace PennieWait.Infrastructure.Migrations
                     b.Navigation("SavingsCircle");
 
                     b.Navigation("Trustee");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("PennieWait.Domain.Entities.WalletRule", b =>

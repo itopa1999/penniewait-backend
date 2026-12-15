@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using MediatR;
-using PennieWait.Application.Interfaces.Admin;
+using Microsoft.EntityFrameworkCore;
+using PennieWait.Application.Interfaces.Persistence;
+using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Shared.Common.Results;
 
@@ -42,11 +44,11 @@ public sealed class GetUsers
     public sealed class Handler
         : IRequestHandler<Query, BaseResult<BasePaginationResponse<UserListItemDto>>>
     {
-        private readonly IAdminIdentityService _adminIdentityService;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public Handler(IAdminIdentityService adminIdentityService)
+        public Handler(IUnitOfWork unitOfWork)
         {
-            _adminIdentityService = adminIdentityService;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<BaseResult<BasePaginationResponse<UserListItemDto>>> Handle(
@@ -61,37 +63,76 @@ public sealed class GetUsers
                 _ => request.PageSize,
             };
 
-            var (items, totalCount) = await _adminIdentityService.GetFilteredUsersAsync(
-                search: request.Search,
-                onboardingStage: request.OnboardingStage,
-                accountStatus: request.Status,
-                page: page,
-                pageSize: pageSize,
-                cancellationToken: cancellationToken);
+            var query = _unitOfWork.Query<User>()
+                .AsNoTracking()
+                .IgnoreQueryFilters();
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var term = request.Search.Trim().ToLower();
+
+                query = query.Where(u =>
+                    (u.FirstName != null && u.FirstName.ToLower().Contains(term)) ||
+                    (u.LastName != null && u.LastName.ToLower().Contains(term)) ||
+                    (u.OtherNames != null && u.OtherNames.ToLower().Contains(term)) ||
+                    (u.Email != null && u.Email.ToLower().Contains(term)) ||
+                    (u.PhoneNumber != null && u.PhoneNumber.ToLower().Contains(term)) ||
+                    (u.PublicId != null && u.PublicId.ToLower().Contains(term))
+                );
+            }
+
+            if (request.OnboardingStage.HasValue)
+            {
+                query = query.Where(u => u.OnboardingStage == request.OnboardingStage.Value);
+            }
+
+            if (request.Status.HasValue)
+            {
+                query = query.Where(u => u.AccountStatus == request.Status.Value);
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var rawUsers = await query
+                .OrderByDescending(u => u.CreatedAt)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.PublicId,
+                    u.FirstName,
+                    u.OtherNames,
+                    u.LastName,
+                    u.Email,
+                    u.PhoneNumber,
+                    u.AccountStatus,
+                    u.OnboardingStage,
+                    u.CreatedAt
+                })
+                .ToListAsync(cancellationToken);
+
+            var userListItems = rawUsers.Select(u => new UserListItemDto
+            {
+                Id = u.Id,
+                PublicId = u.PublicId,
+                FullName = string.Join(
+                    " ",
+                    new[] { u.FirstName, u.OtherNames, u.LastName }
+                        .Where(value => !string.IsNullOrWhiteSpace(value))),
+                FirstName = u.FirstName ?? string.Empty,
+                LastName = u.LastName ?? string.Empty,
+                OtherNames = u.OtherNames,
+                Email = u.Email,
+                PhoneNumber = u.PhoneNumber,
+                UserAccountStatus = u.AccountStatus.ToString(),
+                OnboardingStage = u.OnboardingStage.ToString(),
+                CreatedAt = u.CreatedAt,
+            }).ToList();
 
             var totalPages = totalCount == 0
                 ? 0
                 : (int)Math.Ceiling(totalCount / (double)pageSize);
-
-            var userListItems = items.Select(u =>
-            {
-                var nameParts = u.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-
-                return new UserListItemDto
-                {
-                    Id = u.Id,
-                    PublicId = u.PublicId,
-                    FullName = u.FullName,
-                    FirstName = nameParts.FirstOrDefault() ?? string.Empty,
-                    LastName = nameParts.Length > 1 ? nameParts.Last() : string.Empty,
-                    OtherNames = nameParts.Length > 2 ? string.Join(" ", nameParts.Skip(1).Take(nameParts.Length - 2)) : null,
-                    Email = u.Email,
-                    PhoneNumber = u.PhoneNumber,
-                    UserAccountStatus = u.Status,
-                    OnboardingStage = u.OnboardingStage,
-                    CreatedAt = u.DateJoined ?? DateTimeOffset.UtcNow,
-                };
-            }).ToList();
 
             return new BaseResult<BasePaginationResponse<UserListItemDto>>(
                 HttpStatusCode.OK,

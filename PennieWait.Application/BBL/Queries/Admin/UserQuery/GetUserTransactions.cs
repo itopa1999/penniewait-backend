@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using System.Net;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using PennieWait.Application.Interfaces.Admin;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
@@ -14,6 +13,7 @@ public sealed class GetUserTransactions
 {
     public sealed class Query : IRequest<BaseResult<BasePaginationResponse<UserTransactionDto>>>
     {
+        [Required]
         public string UserId { get; init; } = string.Empty;
 
         [Range(1, int.MaxValue)]
@@ -97,28 +97,15 @@ public sealed class GetUserTransactions
                 .Select(t => new UserTransactionDto
                 {
                     Id = t.Id.ToString(),
-                    UserPublicId = t.UserPublicId,
                     WalletId = t.WalletId,
-
                     Title = t.Title,
-                    Provider = t.Provider != null ? t.Provider.ToString() : null,
-
                     Amount = new UserTransactionMoneyDto(t.Amount.ToDecimal(), t.Amount.Currency),
-
                     Type = t.Type.ToString(),
                     Status = t.Status.ToString(),
-
                     FailureReason = t.FailureReason,
                     Reference = t.Reference,
                     CompletedAt = t.CompletedAt,
-
                     CreatedAt = t.CreatedAt,
-                    ModifiedAt = t.ModifiedAt,
-                    IsDeleted = t.IsDeleted,
-                    DeletedAt = t.DeletedAt,
-                    CreatedBy = t.CreatedBy,
-                    ModifiedBy = t.ModifiedBy,
-                    DeletedBy = t.DeletedBy,
                 })
                 .ToListAsync(cancellationToken);
 
@@ -148,11 +135,8 @@ public sealed record UserTransactionMoneyDto(decimal Amount, string Currency);
 public sealed record UserTransactionDto
 {
     public string Id { get; init; } = string.Empty;
-    public string UserPublicId { get; init; } = string.Empty;
     public long? WalletId { get; init; }
-
     public string? Title { get; init; }
-    public string? Provider { get; init; }
 
     public UserTransactionMoneyDto Amount { get; init; } = new(0, "NGN");
 
@@ -164,10 +148,4 @@ public sealed record UserTransactionDto
     public DateTimeOffset? CompletedAt { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
-    public DateTimeOffset? ModifiedAt { get; init; }
-    public bool IsDeleted { get; init; }
-    public DateTimeOffset? DeletedAt { get; init; }
-    public string? CreatedBy { get; init; }
-    public string? ModifiedBy { get; init; }
-    public string? DeletedBy { get; init; }
 }

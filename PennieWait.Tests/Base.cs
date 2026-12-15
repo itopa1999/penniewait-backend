@@ -173,6 +173,14 @@ public abstract class BaseTest : IAsyncLifetime
     {
         _connection = new SqliteConnection("Data Source=:memory:");
         await _connection.OpenAsync();
+        await using (var command = _connection.CreateCommand())
+        {
+            // Several command tests intentionally arrange orphaned wallets to
+            // verify the application's missing-user and ownership handling.
+            // Keep that arrangement possible in the shared SQLite fixture.
+            command.CommandText = "PRAGMA foreign_keys = OFF;";
+            await command.ExecuteNonQueryAsync();
+        }
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
