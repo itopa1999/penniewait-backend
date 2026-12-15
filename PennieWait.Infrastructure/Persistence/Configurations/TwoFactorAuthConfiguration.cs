@@ -5,7 +5,8 @@ using PennieWait.Domain.Entities;
 
 namespace PennieWait.Infrastructure.Persistence.Configurations;
 
-public sealed class TwoFactorAuthConfiguration : IEntityTypeConfiguration<TwoFactorAuth>
+public sealed class TwoFactorAuthConfiguration
+    : IEntityTypeConfiguration<TwoFactorAuth>
 {
     public void Configure(EntityTypeBuilder<TwoFactorAuth> builder)
     {
@@ -22,6 +23,13 @@ public sealed class TwoFactorAuthConfiguration : IEntityTypeConfiguration<TwoFac
         builder.Property(x => x.SecretKeyEncrypted)
             .IsRequired();
 
+        builder.Property(x => x.ChallengeKey)
+            .HasMaxLength(256);
+
+        builder.Property(x => x.VerifiedAt);
+
+        builder.Property(x => x.ChallengeExpiresAt);
+
         builder.Property(x => x.IsEnabled)
             .HasDefaultValue(false)
             .IsRequired();
@@ -29,9 +37,6 @@ public sealed class TwoFactorAuthConfiguration : IEntityTypeConfiguration<TwoFac
         builder.Property(x => x.EnabledAt);
 
         builder.Property(x => x.LastVerifiedAt);
-
-        builder.HasIndex(x => x.UserPublicId)
-            .IsUnique();
 
         builder.HasIndex(x => new { x.UserPublicId, x.Method })
             .IsUnique();

@@ -12,6 +12,10 @@ public sealed class TwoFactorAuth : BaseEntity
     public MethodType Method { get; set; } = MethodType.TOTP;
 
     public string SecretKeyEncrypted { get; set; } = string.Empty;
+    public string ChallengeKey { get; set; } = string.Empty;
+    public DateTimeOffset? VerifiedAt { get; set; }
+
+    public DateTimeOffset? ChallengeExpiresAt { get; set; }
 
     public bool IsEnabled { get; set; }
 
