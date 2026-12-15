@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 using PennieWait.Shared.Common.Results;
+using PennieWait.Shared.Constants;
 namespace PennieWait.Api.Filters;
 
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
@@ -18,7 +19,11 @@ public sealed class RestrictPlatformAttribute : Attribute, IAuthorizationFilter
     public void OnAuthorization(AuthorizationFilterContext context)
     {
         var platform = context.HttpContext.Items["Platform"] as string;
-
+        if (string.Equals(platform, Platforms.Internal, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        
         if (string.IsNullOrWhiteSpace(platform) || !_allowedPlatforms.Contains(platform))
         {
             var result = new BaseResult(

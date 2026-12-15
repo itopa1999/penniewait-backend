@@ -1,15 +1,21 @@
+using System.ComponentModel.DataAnnotations;
 using System.Net;
 using MediatR;
 using PennieWait.Application.Interfaces.Service;
 using PennieWait.Domain.Enums;
 using PennieWait.Shared.Common.Results;
+using static PennieWait.Application.Interfaces.Service.IFeatureFlagService;
+
 namespace PennieWait.Application.BBL.Queries.Admin;
 
 public sealed class GetFeatureFlags
 {
-    public sealed class Query
-        : IRequest<BaseResult<List<FeatureFlagDto>>>
+    public sealed class Query : IRequest<BaseResult<List<FeatureFlagDto>>>
     {
+        [MaxLength(100)]
+        public string? Search { get; init; }
+
+        public bool? IsEnabled { get; init; }
     }
 
     public sealed class FeatureFlagDto
@@ -39,7 +45,22 @@ public sealed class GetFeatureFlags
         {
             var snapshots = await _featureFlagService.GetAllAsync(cancellationToken);
 
-            var flags = snapshots
+            IEnumerable<FeatureFlagSnapshot> filtered = snapshots;
+
+            if (request.IsEnabled.HasValue)
+            {
+                filtered = filtered.Where(x => x.IsEnabled == request.IsEnabled.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                filtered = filtered.Where(x =>
+                    x.Name.ToString().Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    x.Description.Contains(search, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var flags = filtered
                 .Select(x => new FeatureFlagDto
                 {
                     Id = x.Id,

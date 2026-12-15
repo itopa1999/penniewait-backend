@@ -74,10 +74,6 @@ public class SavingsCircle : BaseEntity
 
     // Set when the circle reaches Completed
     public DateTimeOffset? CompletedAt { get; set; }
-
-    // System pool bank account where contributions land before payout
-    public long? PoolBankAccountId { get; set; }
-
     private readonly List<CircleMember> _members = new();
 
     // All members (including pending invites); see RotationPosition for order

@@ -90,7 +90,7 @@ public sealed class GetWalletRenewal
             var walletExists = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
                 .IgnoreQueryFilters()
-                .AnyAsync(w => w.Id == request.WalletId, cancellationToken);
+                .AnyAsync(w => w.Id == request.WalletId && w.Type == WalletType.Scheduled, cancellationToken);
 
             if (!walletExists)
             {

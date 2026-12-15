@@ -71,7 +71,7 @@ public sealed class GetWalletRelease
             var wallet = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(w => w.Id == request.WalletId)
+                .Where(w => w.Id == request.WalletId && w.Type == WalletType.Scheduled)
                 .Select(w => new { w.Id, w.UserPublicId })
                 .FirstOrDefaultAsync(cancellationToken);
 

@@ -9,6 +9,7 @@ using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
 using PennieWait.Domain.ValueObjects;
 using PennieWait.Infrastructure.Identity;
+using PennieWait.Infrastructure.Persistence.Seeders;
 using PennieWait.Shared.Constants;
 using PennieWait.Shared.Logging;
 namespace PennieWait.Infrastructure.Persistence.Seeding;
@@ -156,9 +157,21 @@ public sealed class DatabaseSeeder
 
         var defaults = new[]
         {
-            (Type: LegalDocumentType.Agreement, Title: "User Agreement"),
-            (Type: LegalDocumentType.Privacy,   Title: "Privacy Policy"),
-            (Type: LegalDocumentType.Terms,     Title: "Terms of Service"),
+            (
+                Type: LegalDocumentType.Agreement,
+                Title: "User Agreement",
+                Content: LegalDocumentContent.Serialize(LegalSeedData.AgreementSections)
+            ),
+            (
+                Type: LegalDocumentType.Privacy,
+                Title: "Privacy Policy",
+                Content: LegalDocumentContent.Serialize(LegalSeedData.PrivacySections)
+            ),
+            (
+                Type: LegalDocumentType.Terms,
+                Title: "Terms of Service",
+                Content: LegalDocumentContent.Serialize(LegalSeedData.TermsSections)
+            ),
         };
 
         var existingCurrentTypes = (await _dbContext.LegalDocuments
@@ -169,7 +182,7 @@ public sealed class DatabaseSeeder
 
         var toAdd = new List<LegalDocument>();
 
-        foreach (var (type, title) in defaults)
+        foreach (var (type, title, content) in defaults)
         {
             if (existingCurrentTypes.Contains(type))
                 continue;
@@ -179,7 +192,7 @@ public sealed class DatabaseSeeder
                 Type = type,
                 Version = version,
                 Title = title,
-                Content = string.Empty,
+                Content = content,
                 PublishedAt = DateTimeOffset.UtcNow,
                 IsCurrent = true,
             });
@@ -198,7 +211,9 @@ public sealed class DatabaseSeeder
 
         op.Success(
             $"Seeded {toAdd.Count} legal document(s) with version {version}. " +
-            "Content is empty — publish real text via the admin endpoint when ready.");
+            $"Agreement sections: {LegalSeedData.AgreementSections.Length}, " +
+            $"Privacy sections: {LegalSeedData.PrivacySections.Length}, " +
+            $"Terms sections: {LegalSeedData.TermsSections.Length}.");
     }
 
     private async Task SeedWalletTemplatesAsync(CancellationToken cancellationToken)

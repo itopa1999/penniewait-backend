@@ -4,6 +4,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Domain.Entities;
+using PennieWait.Domain.Enums;
 using PennieWait.Domain.ValueObjects;
 using PennieWait.Shared.Common.Results;
 
@@ -46,7 +47,7 @@ public sealed class GetWalletRule
             var walletExists = await _unitOfWork.Query<Wallet>()
                 .AsNoTracking()
                 .IgnoreQueryFilters()
-                .AnyAsync(w => w.Id == request.WalletId, cancellationToken);
+                .AnyAsync(w => w.Id == request.WalletId && w.Type == WalletType.Scheduled, cancellationToken);
 
             if (!walletExists)
             {
