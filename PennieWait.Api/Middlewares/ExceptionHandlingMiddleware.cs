@@ -1,9 +1,11 @@
+
 using System.Data.Common;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using PennieWait.Shared.Common;
 using PennieWait.Shared.Logging;
 using PennieWait.Shared.Common.Results;
+
 namespace PennieWait.Api.Middlewares;
 
 public class ExceptionHandlingMiddleware
@@ -46,9 +48,7 @@ public class ExceptionHandlingMiddleware
             ("Path", context.Request.Path.ToString()),
             ("Method", context.Request.Method));
 
-        // Real client disconnect only. TaskCanceledException from HttpClient
-        // timeouts inherits from OperationCanceledException but does NOT
-        // cancel RequestAborted — those fall through and are handled below.
+        // Handle actual client disconnections.
         if (exception is OperationCanceledException
             && context.RequestAborted.IsCancellationRequested)
         {
@@ -56,6 +56,7 @@ public class ExceptionHandlingMiddleware
             return;
         }
 
+        // Do not attempt to modify a response that has already started.
         if (context.Response.HasStarted)
         {
             op.Warning("Response already started — cannot write error response.");
@@ -64,18 +65,28 @@ public class ExceptionHandlingMiddleware
 
         var (statusCode, message) = GetExceptionDetails(exception);
 
+        // Log the complete exception, including its message and stack trace.
+        _logger.LogError(
+            exception,
+            "Exception occurred. Type: {ExceptionType}, RequestId: {RequestId}, Path: {Path}, Method: {Method}, StatusCode: {StatusCode}",
+            exception.GetType().Name,
+            requestId,
+            context.Request.Path,
+            context.Request.Method,
+            (int)statusCode);
+
         if ((int)statusCode >= 500)
         {
             op.Error("Unhandled system exception.", exception);
         }
         else
         {
-            op.Warning($"Handled {statusCode}: {exception.GetType().Name}");
+            op.Warning(
+                $"Handled {statusCode}: {exception.GetType().Name}");
         }
 
         context.Response.Clear();
         context.Response.ContentType = "application/json";
-
         context.Response.StatusCode = (int)statusCode;
         context.Response.Headers["X-Request-Id"] = requestId;
 
@@ -88,12 +99,11 @@ public class ExceptionHandlingMiddleware
         await context.Response.WriteAsJsonAsync(result);
     }
 
-    private (HttpStatusCode statusCode, string message) GetExceptionDetails(Exception exception)
+    private (HttpStatusCode statusCode, string message)
+        GetExceptionDetails(Exception exception)
     {
-        // Explicit system-failure marker — beats every branch below it so
-        // an InfrastructureException that inherits from InvalidOperationException
-        // still maps to 500 and reaches Sentry.
-        if (exception is InfrastructureException)
+        // Infrastructure failures must remain server errors.
+        if (ContainsException<InfrastructureException>(exception))
         {
             return (
                 HttpStatusCode.InternalServerError,
@@ -114,18 +124,47 @@ public class ExceptionHandlingMiddleware
                 "The service is temporarily unavailable. Please try again shortly.");
         }
 
-        if (exception is ArgumentException)
+        if (ContainsException<ArgumentException>(exception))
         {
             return (
                 HttpStatusCode.BadRequest,
                 "Please check the submitted information and try again.");
         }
 
-        if (exception is InvalidOperationException)
+        if (ContainsException<UnauthorizedAccessException>(exception))
         {
             return (
-                HttpStatusCode.BadRequest,
-                "This request could not be completed. Please review your information and try again.");
+                HttpStatusCode.Unauthorized,
+                "You are not authorized to perform this action.");
+        }
+
+        if (ContainsException<KeyNotFoundException>(exception))
+        {
+            return (
+                HttpStatusCode.NotFound,
+                "The requested resource was not found.");
+        }
+
+        if (ContainsException<TimeoutException>(exception)
+            || ContainsException<TaskCanceledException>(exception))
+        {
+            return (
+                HttpStatusCode.GatewayTimeout,
+                "The upstream service took too long to respond. Please try again.");
+        }
+
+        if (ContainsException<NotImplementedException>(exception))
+        {
+            return (
+                HttpStatusCode.NotImplemented,
+                "This feature is not available right now.");
+        }
+
+        if (ContainsException<InvalidOperationException>(exception))
+        {
+            return (
+                HttpStatusCode.InternalServerError,
+                "An unexpected error occurred while processing your request.");
         }
 
         if (exception.GetType().Name == "ValidationException")
@@ -133,34 +172,6 @@ public class ExceptionHandlingMiddleware
             return (
                 HttpStatusCode.BadRequest,
                 "Please check the submitted information and try again.");
-        }
-
-        if (exception is UnauthorizedAccessException)
-        {
-            return (
-                HttpStatusCode.Unauthorized,
-                "You are not authorized to perform this action.");
-        }
-
-        if (exception is KeyNotFoundException)
-        {
-            return (
-                HttpStatusCode.NotFound,
-                "The requested resource was not found.");
-        }
-
-        if (exception is TimeoutException or TaskCanceledException)
-        {
-            return (
-                HttpStatusCode.GatewayTimeout,
-                "The upstream service took too long to respond. Please try again.");
-        }
-
-        if (exception is NotImplementedException)
-        {
-            return (
-                HttpStatusCode.NotImplemented,
-                "This feature is not available right now.");
         }
 
         return (
@@ -172,7 +183,10 @@ public class ExceptionHandlingMiddleware
     private static bool ContainsException<TException>(Exception exception)
         where TException : Exception
     {
-        for (Exception? current = exception; current is not null; current = current.InnerException)
+        for (
+            Exception? current = exception;
+            current is not null;
+            current = current.InnerException)
         {
             if (current is TException)
             {

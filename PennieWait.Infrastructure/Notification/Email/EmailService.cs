@@ -51,6 +51,8 @@ public sealed class EmailService : IEmailService
                 "Use the one-time password below to verify your PENNIEWAIT account.",
             OtpPurpose.PasswordReset =>
                 "Use the one-time password below to reset your PENNIEWAIT account password.",
+            OtpPurpose.TwoFactor =>
+                "Use the one-time password below to complete your PENNIEWAIT two-factor authentication setup.",
             _ =>
                 "Use the one-time password below to complete your request."
         };

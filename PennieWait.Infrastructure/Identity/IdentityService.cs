@@ -52,6 +52,37 @@ public sealed class IdentityService : IIdentityService
         return (true, string.Empty, user.Id);
     }
 
+
+    public async Task<(bool Success, string ErrorMessage, long UserId)> AdminCreateUserAsync(
+        string email,
+        string phoneNumber,
+        string password,
+        string createdBy,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = new ApplicationUser
+        {
+            Email = email,
+            UserName = email,
+            PhoneNumber = phoneNumber,
+            PhoneNumberConfirmed = true,
+            EmailConfirmed = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedBy = createdBy
+        };
+
+        var result = await _userManager.CreateAsync(user, password);
+
+        if (!result.Succeeded)
+        {
+            var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+            return (false, errors, 0);
+        }
+
+        return (true, string.Empty, user.Id);
+    }
+
     // ─────────────────────────────────────────────────────────────
     // ROLE MANAGEMENT
     // ─────────────────────────────────────────────────────────────

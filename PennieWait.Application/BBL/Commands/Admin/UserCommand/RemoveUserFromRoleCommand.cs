@@ -8,7 +8,7 @@ using PennieWait.Shared.Common.Results;
 using PennieWait.Domain.Entities;
 using PennieWait.Application.Interfaces.Persistence;
 using Microsoft.EntityFrameworkCore;
-namespace PennieWait.Application.BBL.Commands.Admin;
+namespace PennieWait.Application.BBL.Commands.Admin.UserCommand;
 
 public sealed class RemoveUserFromRoleCommand
 {

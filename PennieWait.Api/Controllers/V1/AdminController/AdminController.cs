@@ -41,6 +41,7 @@ using static PennieWait.Application.BBL.Queries.Admin.WalletTemplateQuery.GetWal
 using static PennieWait.Application.BBL.Queries.AccountWallet.ListWalletTemplatesQuery;
 using static PennieWait.Application.BBL.Queries.Admin.DashboardQuery.GetDashboardOverview;
 using PennieWait.Application.BBL.Queries.Admin.DashboardQuery;
+using PennieWait.Application.BBL.Commands.Admin.UserCommand;
 namespace PennieWait.Api.Controllers.V1.AdminController;
 
 [ApiController]
@@ -445,6 +446,19 @@ public class AdminController(
     {
         var result = await _mediator.Send(query, cancellationToken);
 
+        return StatusCode((int)result.StatusCode, result);
+    }
+
+    [HttpPost("create-user")]
+    //[EnableRateLimiting(RateLimitPolicies.Write)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(BaseResult), (int)HttpStatusCode.BadRequest)]
+    public async Task<IActionResult> CreateAdminUser(
+        [FromBody] AddUserCommand.Command command,
+        CancellationToken cancellationToken)
+    {
+        command.UserPublicId = UserPublicId ?? string.Empty;
+        var result = await _mediator.Send(command, cancellationToken);
         return StatusCode((int)result.StatusCode, result);
     }
 

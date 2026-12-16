@@ -5,5 +5,5 @@ public enum SecuritySaltPurpose
     BvnVerification,
     OTPVerification,
     TransactionPin,
-    Totp
+    TotpVerification
 }

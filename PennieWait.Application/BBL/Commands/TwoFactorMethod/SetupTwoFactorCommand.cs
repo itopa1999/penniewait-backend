@@ -4,12 +4,17 @@ using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PennieWait.Application.Interfaces.Identity;
+using PennieWait.Application.Interfaces.Notification;
 using PennieWait.Application.Interfaces.Persistence;
 using PennieWait.Application.Interfaces.Security;
 using PennieWait.Domain.Entities;
 using PennieWait.Domain.Enums;
+using PennieWait.Shared.Common;
 using PennieWait.Shared.Common.Results;
+using PennieWait.Shared.Constants;
 using PennieWait.Shared.Logging;
+using static PennieWait.Application.Helpers.ExtensionHelpers;
 
 namespace PennieWait.Application.BBL.Commands.TwoFactorMethod;
 
@@ -37,18 +42,27 @@ public sealed class SetupTwoFactorCommand
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITotpService _totpService;
+        private readonly IOtpService _otpService;
+        private readonly INotificationQueue _notificationQueue;
         private readonly ISecretEncryptionService _encryptionService;
+        private readonly IIdentityService _identityService;
         private readonly ILogger<Handler> _logger;
 
         public Handler(
             ITotpService totpService,
             IUnitOfWork unitOfWork,
+            IOtpService otpService,
+            INotificationQueue notificationQueue,
             ISecretEncryptionService encryptionService,
+            IIdentityService identityService,
             ILogger<Handler> logger)
         {
             _totpService = totpService;
             _unitOfWork = unitOfWork;
+            _otpService = otpService;
+            _notificationQueue = notificationQueue;
             _encryptionService = encryptionService;
+            _identityService = identityService;
             _logger = logger;
         }
 
@@ -73,6 +87,39 @@ public sealed class SetupTwoFactorCommand
                 return new BaseResult<SetupTwoFactorDto>(
                     HttpStatusCode.BadRequest,
                     "Unsupported two-factor authentication method.");
+            }
+
+            var user = await _unitOfWork.Query<User>()
+                .FirstOrDefaultAsync(
+                    x => x.PublicId == request.UserPublicId,
+                    cancellationToken);
+
+            if (user is null)
+            {
+                return new BaseResult<SetupTwoFactorDto>(
+                    HttpStatusCode.Unauthorized,
+                    "User not found.");
+            }
+
+            var roles = await _identityService.GetRolesAsync(user.UserId, cancellationToken);
+
+            if (AdminAuthorization.HasAdminRole(roles))
+            {
+                if (request.Method != MethodType.TOTP)
+                {
+                    return new BaseResult<SetupTwoFactorDto>(
+                    HttpStatusCode.BadRequest,
+                    "Admin must use TOTP");
+                }
+
+            }
+
+            if (request.Method != MethodType.TOTP &&
+                string.IsNullOrWhiteSpace(user.Email))
+            {
+                return new BaseResult<SetupTwoFactorDto>(
+                    HttpStatusCode.BadRequest,
+                    "An email address is required to set up two-factor authentication.");
             }
 
             var existingMethods = await _unitOfWork.Query<TwoFactorAuth>()
@@ -129,7 +176,49 @@ public sealed class SetupTwoFactorCommand
                 selectedMethod.LastVerifiedAt = null;
             }
 
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            if (request.Method == MethodType.TOTP)
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                await using var tx = await _unitOfWork.BeginAtomicAsync(cancellationToken);
+
+                var existingOtps = await _unitOfWork.Query<OtpVerification>()
+                    .Where(x => x.UserPublicId == request.UserPublicId &&
+                                x.Purpose == OtpPurpose.TwoFactor &&
+                                !x.IsUsed)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var existingOtp in existingOtps)
+                {
+                    existingOtp.IsUsed = true;
+                    _unitOfWork.Update(existingOtp);
+                }
+
+                var otpCode = _otpService.GenerateSaltedOtp(
+                    SecuritySaltPurpose.OTPVerification.ToString());
+
+                var otp = new OtpVerification
+                {
+                    UserPublicId = request.UserPublicId,
+                    OtpCode = otpCode.HashedOtp,
+                    Purpose = OtpPurpose.TwoFactor,
+                    ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2),
+                    IsUsed = false,
+                };
+
+                await _unitOfWork.AddAsync(otp, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+
+                _notificationQueue.QueueOtpDelivery(
+                    user.FirstName,
+                    user.Email,
+                    user.PhoneNumber,
+                    otpCode.RawOtp,
+                    OtpPurpose.TwoFactor);
+            }
 
             op.Success(
                 $"Two-factor method setup initiated. Method: {request.Method}");

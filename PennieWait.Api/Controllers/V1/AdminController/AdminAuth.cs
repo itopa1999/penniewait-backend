@@ -10,12 +10,12 @@ using Microsoft.Extensions.Options;
 using PennieWait.Api.Configurations;
 using PennieWait.Api.Filters;
 using PennieWait.Api.RateLimiting;
-using PennieWait.Application.BBL.Commands.Admin;
+using PennieWait.Application.BBL.Commands.Admin.Auth;
 using PennieWait.Application.BBL.Commands.Authentication;
 using PennieWait.Infrastructure.Authentication.Jwt;
 using PennieWait.Shared.Common.Results;
 using PennieWait.Shared.Constants;
-using static PennieWait.Application.BBL.Commands.Admin.AdminLoginCommand;
+using static PennieWait.Application.BBL.Commands.Admin.Auth.AdminLoginCommand;
 using static PennieWait.Application.BBL.Commands.Authentication.AdminForgotPasswordCommand;
 using static PennieWait.Application.BBL.Commands.Authentication.AdminRefreshTokenCommand;
 using static PennieWait.Application.BBL.Commands.Authentication.AdminVerifyPasswordTokenCommand;
@@ -39,6 +39,7 @@ public class AdminAuth(
     private readonly IMediator _mediator = mediator;
     private readonly JwtSettings _jwt = jwtOptions.Value;
 
+    
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
@@ -54,6 +55,13 @@ public class AdminAuth(
 
         if (loginData is not null)
         {
+            if (loginData.RequiresTwoFactor)
+            {
+                return StatusCode(
+                    (int)result.StatusCode,
+                    result);
+            }
+
             RemoveAuthenticationTokensFromResponse(
                 loginData.AccessToken,
                 loginData.RefreshToken,
@@ -69,6 +77,7 @@ public class AdminAuth(
             (int)result.StatusCode,
             result);
     }
+
 
 
     [HttpPost("refresh-token")]

@@ -24,8 +24,8 @@ public sealed class TwoFactorAuthConfiguration
             .IsRequired();
 
         builder.Property(x => x.ChallengeKey)
-            .HasMaxLength(256);
-
+            .HasMaxLength(256)
+            .IsRequired(false);
         builder.Property(x => x.VerifiedAt);
 
         builder.Property(x => x.ChallengeExpiresAt);

@@ -10,6 +10,13 @@ public interface IIdentityService
         string password,
         CancellationToken cancellationToken = default);
 
+    Task<(bool Success, string ErrorMessage, long UserId)> AdminCreateUserAsync(
+        string email,
+        string phoneNumber,
+        string password,
+        string createdBy,
+        CancellationToken cancellationToken = default);
+
     Task<(bool Success, string ErrorMessage)> AddToRoleAsync(
         long userId,
         string role,
